@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\DocumentPreviewController;
 use App\Http\Controllers\Admin\EditorMediaUploadController;
 use App\Http\Controllers\PublicComplianceController;
 use App\Http\Controllers\PublicHomeController;
@@ -13,9 +14,11 @@ use App\Livewire\Admin\CriteriaManager;
 use App\Livewire\Admin\Dashboard;
 use App\Livewire\Admin\DocumentManager;
 use App\Livewire\Admin\KepaniteraanManager;
+use App\Livewire\Admin\MediaLibraryManager;
 use App\Livewire\Admin\MenuManager;
 use App\Livewire\Admin\PageManager;
 use App\Livewire\Admin\PostManager;
+use App\Livewire\Admin\ProfileSettings;
 use App\Livewire\Admin\SatkerSettingsManager;
 use App\Livewire\Admin\SinovaLinks;
 use App\Livewire\Admin\SliderManager;
@@ -105,12 +108,15 @@ Route::prefix($adminPath)
         Route::get('/publikasi', PostManager::class)->name('posts');
         Route::get('/komentar', CommentManager::class)->name('comments');
         Route::get('/dokumen', DocumentManager::class)->name('documents');
+        Route::get('/dokumen/{document}/berkas', DocumentPreviewController::class)->name('documents.file');
+        Route::get('/media', MediaLibraryManager::class)->name('media');
         Route::get('/kepaniteraan', KepaniteraanManager::class)->name('kepaniteraan');
         Route::get('/slider', SliderManager::class)->name('sliders');
         Route::get('/pengaturan', SatkerSettingsManager::class)->name('settings');
         Route::get('/kriteria', CriteriaManager::class)->name('criteria');
         Route::get('/pengguna', UserRoleManager::class)->name('users');
         Route::get('/audit', AuditAndBackupManager::class)->name('audit');
+        Route::get('/profil', ProfileSettings::class)->name('profile');
         Route::post('/media/upload', EditorMediaUploadController::class)
             ->middleware('throttle:30,1,editor_media_upload')
             ->name('media.upload');

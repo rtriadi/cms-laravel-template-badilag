@@ -11,7 +11,7 @@
         ->implode('') ?: 'AD';
     $breadcrumbGroup = match (true) {
         request()->routeIs('admin.dashboard', 'admin.sinova-links') => 'Utama',
-        request()->routeIs('admin.pages', 'admin.posts', 'admin.comments', 'admin.documents') => 'Konten website',
+        request()->routeIs('admin.pages', 'admin.posts', 'admin.comments', 'admin.documents', 'admin.media') => 'Konten website',
         request()->routeIs('admin.menus', 'admin.sliders') => 'Tampilan beranda',
         request()->routeIs('admin.kepaniteraan') => 'Data pengadilan',
         default => 'Sistem',
@@ -34,12 +34,14 @@
         ['label' => 'Berita, Artikel & Pengumuman', 'url' => route('admin.posts'), 'show' => $user?->can('manage-ppid-humas') || $user?->hasAnyRole(['super_admin', 'admin_konten'])],
         ['label' => 'Moderasi Komentar Masyarakat', 'url' => route('admin.comments'), 'show' => $canModerateComments],
         ['label' => 'Arsip Dokumen PDF & SAKIP', 'url' => route('admin.documents'), 'show' => $user?->can('manage-kesekretariatan') || $user?->can('manage-kepaniteraan') || $user?->can('manage-ppid-humas') || $user?->hasAnyRole(['super_admin', 'admin_konten'])],
+        ['label' => 'Pustaka Media', 'url' => route('admin.media'), 'show' => $user?->hasAnyRole(['super_admin', 'admin_konten', 'operator_ppid_humas', 'operator_kesekretariatan', 'operator_kepaniteraan'])],
         ['label' => 'Pegawai, Sidang & Statistik', 'url' => route('admin.kepaniteraan'), 'show' => $user?->can('manage-kepaniteraan') || $user?->can('manage-kesekretariatan') || $user?->hasAnyRole(['super_admin', 'admin_konten'])],
         ['label' => 'Slider Beranda', 'url' => route('admin.sliders'), 'show' => $user?->can('manage-pages') || $user?->hasAnyRole(['super_admin', 'admin_konten'])],
         ['label' => 'Pengaturan Satker', 'url' => route('admin.settings'), 'show' => $user?->can('manage-satker-settings') || $user?->hasRole('super_admin')],
         ['label' => 'Manajemen Kriteria', 'url' => route('admin.criteria'), 'show' => $user?->can('manage-criteria') || $user?->hasRole('super_admin')],
         ['label' => 'Pengguna & Peran (RBAC)', 'url' => route('admin.users'), 'show' => $user?->can('manage-users') || $user?->hasRole('super_admin')],
         ['label' => 'Audit Tautan & Log', 'url' => route('admin.audit'), 'show' => $user?->hasAnyRole(['super_admin', 'admin_konten', 'penilai_internal'])],
+        ['label' => 'Profil & Kata Sandi', 'url' => route('admin.profile'), 'show' => true],
         ['label' => 'Keamanan 2FA', 'url' => route('admin.two-factor.setup'), 'show' => true],
     ])->filter(fn (array $item): bool => (bool) $item['show'])->values();
 @endphp
@@ -774,6 +776,18 @@
                             Dokumen PDF
                         </flux:sidebar.item>
                     @endif
+
+                    @if ($user?->hasAnyRole(['super_admin', 'admin_konten', 'operator_ppid_humas', 'operator_kesekretariatan', 'operator_kepaniteraan']))
+                        <flux:sidebar.item
+                            icon="photo"
+                            href="{{ route('admin.media') }}"
+                            :current="request()->routeIs('admin.media')"
+                            title="Pustaka Media"
+                            class="min-h-11 lg:min-h-10"
+                        >
+                            Pustaka Media
+                        </flux:sidebar.item>
+                    @endif
                 </flux:sidebar.group>
 
                 <flux:sidebar.group heading="Tampilan beranda">
@@ -866,6 +880,16 @@
                     @endif
 
                     <flux:sidebar.item
+                        icon="user-circle"
+                        href="{{ route('admin.profile') }}"
+                        :current="request()->routeIs('admin.profile')"
+                        title="Profil & Kata Sandi"
+                        class="min-h-11 lg:min-h-10"
+                    >
+                        Profil &amp; Sandi
+                    </flux:sidebar.item>
+
+                    <flux:sidebar.item
                         icon="key"
                         href="{{ route('admin.two-factor.setup') }}"
                         :current="request()->routeIs('admin.two-factor.setup')"
@@ -879,7 +903,7 @@
 
             <div class="mt-auto space-y-2.5 border-t border-[#1a4d3e] pt-3">
                 <div class="studio-sidebar-meta flex items-center justify-between gap-2 px-1">
-                    <div class="flex min-w-0 items-center gap-2.5">
+                    <a href="{{ route('admin.profile') }}" title="Buka Profil & Kata Sandi" class="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 transition-opacity hover:opacity-90">
                         <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0d4434] text-xs font-bold text-gold">
                             {{ $userInitials }}
                         </span>
@@ -889,7 +913,7 @@
                                 {{ $primaryRoleLabel }} &middot; {{ $user?->two_factor_confirmed_at !== null ? '2FA aktif' : '2FA belum aktif' }}
                             </p>
                         </div>
-                    </div>
+                    </a>
                     <form method="POST" action="{{ route('logout') }}" class="shrink-0">
                         @csrf
                         <button
