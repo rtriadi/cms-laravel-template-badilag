@@ -61,15 +61,6 @@ html.a11y-hc [data-mobile-bottom-bar] {
     border-color: #ffff00 !important;
 }
 
-html.a11y-hc [data-hero-3d-canvas] {
-    display: none !important;
-}
-
-html.a11y-hc [data-hero-3d-fallback] {
-    opacity: 1 !important;
-    color: #ffff00 !important;
-}
-
 html.a11y-hc a,
 html.a11y-hc button,
 html.a11y-hc [role='button'] {

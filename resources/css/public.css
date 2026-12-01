@@ -485,3 +485,80 @@ html.a11y-hc .pub-banner-scrim {
         transform: translateY(6px) scale(0.96);
     }
 }
+
+/* Print Stylesheet: Bersih & siap cetak untuk Jadwal Sidang, Berita, Pengumuman, dan Dokumen */
+@page {
+    margin: 1.5cm;
+}
+
+@media print {
+    header,
+    footer,
+    [data-mobile-bottom-bar],
+    [data-a11y-widget],
+    #mobile-nav-drawer,
+    #public-search-modal,
+    .pub-progress-bar,
+    #bagian-komentar form,
+    .print-hidden,
+    body > div.bg-ink,
+    body > div.bg-obsidian {
+        display: none !important;
+    }
+
+    html,
+    body {
+        background: #ffffff !important;
+        color: #111827 !important;
+        padding-bottom: 0 !important;
+        font-size: 10.5pt !important;
+        line-height: 1.5 !important;
+    }
+
+    main {
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    * {
+        box-shadow: none !important;
+        text-shadow: none !important;
+    }
+
+    .pub-reveal {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+        color: #000000 !important;
+        break-after: avoid;
+        page-break-after: avoid;
+    }
+
+    thead {
+        display: table-header-group;
+    }
+
+    tr,
+    img,
+    figure,
+    blockquote {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .prose-table-wrap {
+        overflow: visible !important;
+    }
+
+    a[href] {
+        color: #033d2c !important;
+        text-decoration: underline !important;
+    }
+}
+
