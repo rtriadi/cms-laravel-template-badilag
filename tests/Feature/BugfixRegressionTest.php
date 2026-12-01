@@ -23,6 +23,7 @@ use App\Models\SatkerSetting;
 use App\Models\User;
 use App\Services\SinovaHealthCheckService;
 use App\Support\SafeHtml;
+use App\Support\Tanggal;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Database\Seeders\SatkerDefaultContentSeeder;
 use Database\Seeders\SinovaCriteriaSeeder;
@@ -401,8 +402,8 @@ it('displays document upload and edit timestamps publicly and covers Pedoman Pen
     $this->get('/halaman/transparansi/lkjip')
         ->assertOk()
         ->assertSee('Dokumen LKjIP Uji Timestamp')
-        ->assertSee('Diunggah: '.$doc->created_at->format('d M Y, H:i'))
-        ->assertSee('Diperbarui: '.$doc->updated_at->format('d M Y, H:i'));
+        ->assertSee('Diunggah: '.Tanggal::format($doc->created_at, 'd M Y, H:i'))
+        ->assertSee('Diperbarui: '.Tanggal::format($doc->updated_at, 'd M Y, H:i'));
 
     $this->get('/')
         ->assertOk()
