@@ -54,12 +54,17 @@ use Spatie\Activitylog\Support\LogOptions;
     'video_kebijakan_ma_url',
     'cctv_aco_url',
     'cctv_aco_label',
+    'cctv_stream_url',
+    'cctv_aco_embeddable',
     'social_facebook_url',
     'social_instagram_url',
     'social_tiktok_url',
     'social_youtube_url',
     'social_x_url',
     'related_links',
+    'portal_logos',
+    'sipeta_base_url',
+    'sipeta_last_synced_at',
     'is_setup_completed',
 ])]
 class SatkerSetting extends Model
@@ -84,6 +89,20 @@ class SatkerSetting extends Model
         'profil_pelaksana' => 'Profil Pelaksana',
     ];
 
+    /**
+     * Static electronic portal logo slots displayed on the public homepage.
+     *
+     * @var array<string, string>
+     */
+    public const array PORTAL_LOGO_SLOTS = [
+        'sipp' => 'SIPP (Penelusuran Perkara)',
+        'ecourt' => 'e-Court Mahkamah Agung',
+        'gugatan_mandiri' => 'Gugatan Mandiri Badilag',
+        'direktori_putusan' => 'Direktori Putusan MA RI',
+        'siwas' => 'SIWAS Mahkamah Agung',
+        'jdih' => 'JDIH Mahkamah Agung',
+    ];
+
     protected bool $allowTingkatChange = false;
 
     /**
@@ -96,8 +115,11 @@ class SatkerSetting extends Model
         return [
             'is_tingkat_locked' => 'boolean',
             'is_setup_completed' => 'boolean',
+            'cctv_aco_embeddable' => 'boolean',
             'tahun_berdiri' => 'integer',
             'related_links' => 'array',
+            'portal_logos' => 'array',
+            'sipeta_last_synced_at' => 'datetime',
         ];
     }
 
@@ -530,9 +552,36 @@ class SatkerSetting extends Model
     }
 
     /**
+     * Return sanitized custom portal logo storage paths keyed by slot identifier.
+     *
+     * @return array<string, string>
+     */
+    public function resolvedPortalLogos(): array
+    {
+        if (! is_array($this->portal_logos)) {
+            return [];
+        }
+
+        $logos = [];
+        foreach (array_keys(self::PORTAL_LOGO_SLOTS) as $slotKey) {
+            $raw = trim((string) ($this->portal_logos[$slotKey] ?? ''));
+            if ($raw !== '' && ! str_contains($raw, '..') && ! str_starts_with($raw, '/')) {
+                $logos[$slotKey] = $raw;
+            }
+        }
+
+        return $logos;
+    }
+
+    public function portalLogoPath(string $slotKey): ?string
+    {
+        return $this->resolvedPortalLogos()[$slotKey] ?? null;
+    }
+
+    /**
      * Return sanitized institutional partner links configured in CMS settings.
      *
-     * @return list<array{code: string, title: string, subtitle: string, url: string}>
+     * @return list<array{code: string, title: string, subtitle: string, url: string, logo_path: ?string}>
      */
     public function resolvedRelatedLinks(): array
     {
@@ -558,11 +607,17 @@ class SatkerSetting extends Model
                 $code = strtoupper(mb_substr(preg_replace('/[^A-Za-z0-9]/', '', $title) ?: 'LINK', 0, 6));
             }
 
+            $rawLogo = trim((string) ($row['logo_path'] ?? ''));
+            $logoPath = ($rawLogo !== '' && ! str_contains($rawLogo, '..') && ! str_starts_with($rawLogo, '/'))
+                ? $rawLogo
+                : null;
+
             $items[] = [
                 'code' => mb_substr($code, 0, 12),
                 'title' => $title,
                 'subtitle' => trim((string) ($row['subtitle'] ?? '')),
                 'url' => $url,
+                'logo_path' => $logoPath,
             ];
         }
 

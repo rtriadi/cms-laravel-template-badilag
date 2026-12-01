@@ -1131,15 +1131,646 @@ const initImageErrorFallback = () => {
     });
 };
 
+const initHomeTodayTabs = () => {
+    document.querySelectorAll('[data-home-tabs]').forEach((container) => {
+        const tabs = Array.from(container.querySelectorAll('[data-home-tab]'));
+        const panels = Array.from(container.querySelectorAll('[data-home-tabpanel]'));
+        if (tabs.length === 0 || panels.length === 0) {
+            return;
+        }
+
+        const activate = (targetKey, focusTab = false) => {
+            tabs.forEach((tab) => {
+                const isActive = tab.getAttribute('data-home-tab') === targetKey;
+                tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                tab.setAttribute('tabindex', isActive ? '0' : '-1');
+                tab.classList.toggle('bg-primary', isActive);
+                tab.classList.toggle('text-white', isActive);
+                tab.classList.toggle('font-bold', isActive);
+                tab.classList.toggle('bg-ivory', !isActive);
+                tab.classList.toggle('text-ink-body', !isActive);
+                tab.classList.toggle('font-semibold', !isActive);
+                const badge = tab.querySelector('span:last-child');
+                if (badge) {
+                    badge.classList.toggle('bg-white/20', isActive);
+                    badge.classList.toggle('text-white', isActive);
+                    badge.classList.toggle('bg-hairline', !isActive);
+                    badge.classList.toggle('text-primary-deep', !isActive);
+                }
+                if (isActive && focusTab) {
+                    tab.focus();
+                }
+            });
+
+            panels.forEach((panel) => {
+                const isMatch = panel.getAttribute('data-home-tabpanel') === targetKey;
+                panel.hidden = !isMatch;
+            });
+        };
+
+        tabs.forEach((tab, idx) => {
+            tab.addEventListener('click', () => {
+                activate(tab.getAttribute('data-home-tab') || '');
+            });
+
+            tab.addEventListener('keydown', (event) => {
+                let nextIdx = null;
+                if (event.key === 'ArrowRight') {
+                    nextIdx = (idx + 1) % tabs.length;
+                } else if (event.key === 'ArrowLeft') {
+                    nextIdx = (idx - 1 + tabs.length) % tabs.length;
+                } else if (event.key === 'Home') {
+                    nextIdx = 0;
+                } else if (event.key === 'End') {
+                    nextIdx = tabs.length - 1;
+                }
+                if (nextIdx !== null) {
+                    event.preventDefault();
+                    activate(tabs[nextIdx].getAttribute('data-home-tab') || '', true);
+                }
+            });
+        });
+    });
+};
+
+const initFloatingCctvWidget = () => {
+    const root = document.querySelector('[data-cctv-widget]');
+    if (!root) {
+        return;
+    }
+
+    const STORAGE_KEY = 'satkercms_cctv_v1';
+    const cctvUrl = root.getAttribute('data-cctv-url') || '';
+    const embedUrl = root.getAttribute('data-cctv-embed-url') || '';
+    const canInlineEmbed = root.getAttribute('data-cctv-embeddable') === '1' && embedUrl !== '';
+    const toggleBtn = root.querySelector('[data-cctv-toggle]');
+    const panel = root.querySelector('[data-cctv-panel]');
+    const dragHandle = root.querySelector('[data-cctv-drag-handle]');
+    const minimizeBtn = root.querySelector('[data-cctv-minimize]');
+    const closeBtn = root.querySelector('[data-cctv-close]');
+    const stage = root.querySelector('[data-cctv-stage]');
+    const loadingEl = root.querySelector('[data-cctv-loading]');
+    const iframe = root.querySelector('[data-cctv-iframe]');
+    const fallbackEl = root.querySelector('[data-cctv-fallback]');
+    const fallbackText = root.querySelector('[data-cctv-fallback-text]');
+    const fallbackToggleBtn = root.querySelector('[data-cctv-toggle-fallback]');
+    const popupBtn = root.querySelector('[data-cctv-popup]');
+    const retryBtn = root.querySelector('[data-cctv-retry]');
+    const statusDot = root.querySelector('[data-cctv-status-dot]');
+
+    if (!toggleBtn || !panel || !cctvUrl) {
+        return;
+    }
+
+    let offset = { x: 0, y: 0 };
+    let isLoaded = false;
+    let isFallback = !canInlineEmbed;
+    let popupRef = null;
+
+    const launchFloatingPopup = () => {
+        const w = 520;
+        const h = 380;
+        const screenLeft = typeof window.screenLeft === 'number' ? window.screenLeft : window.screenX || 0;
+        const screenTop = typeof window.screenTop === 'number' ? window.screenTop : window.screenY || 0;
+        const availW = window.screen?.availWidth || window.innerWidth || 1280;
+        const availH = window.screen?.availHeight || window.innerHeight || 720;
+        const left = Math.max(screenLeft + 16, screenLeft + availW - w - 24);
+        const top = Math.max(screenTop + 16, screenTop + availH - h - 48);
+        const features = `popup=yes,width=${w},height=${h},left=${Math.round(left)},top=${Math.round(top)},resizable=yes,scrollbars=yes`;
+
+        try {
+            popupRef = window.open(cctvUrl, 'satkercms_cctv_aco_popup', features);
+            if (popupRef && !popupRef.closed) {
+                popupRef.focus();
+                return true;
+            }
+        } catch {
+            // Popup blocked by browser policy
+        }
+
+        return false;
+    };
+
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        if (saved && typeof saved === 'object') {
+            if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+                offset = { x: saved.x, y: saved.y };
+            }
+        }
+    } catch {
+        // Ignore storage errors
+    }
+
+    const savePrefs = (extra = {}) => {
+        try {
+            const current = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                ...(current && typeof current === 'object' ? current : {}),
+                x: Math.round(offset.x),
+                y: Math.round(offset.y),
+                ...extra,
+            }));
+        } catch {
+            // Ignore storage quota issues
+        }
+    };
+
+    const clampOffset = (x, y) => {
+        const rect = panel.getBoundingClientRect();
+        const width = rect.width || 344;
+        const height = rect.height || 260;
+        const maxLeft = -(window.innerWidth - width - 32);
+        const maxUp = -(window.innerHeight - height - 32);
+
+        return {
+            x: Math.min(12, Math.max(Math.min(0, maxLeft), x)),
+            y: Math.min(12, Math.max(Math.min(0, maxUp), y)),
+        };
+    };
+
+    const applyTransform = () => {
+        offset = clampOffset(offset.x, offset.y);
+        panel.style.transform = `translate3d(${offset.x}px, ${offset.y}px, 0)`;
+    };
+
+    const showFallback = (enable) => {
+        isFallback = enable;
+        if (stage) {
+            stage.hidden = enable;
+        }
+        if (fallbackEl) {
+            fallbackEl.hidden = !enable;
+        }
+        if (fallbackToggleBtn) {
+            fallbackToggleBtn.textContent = enable ? 'Coba tampilkan embed' : 'Siaran tidak tampil?';
+        }
+        if (statusDot) {
+            statusDot.classList.toggle('bg-amber-400', enable);
+            statusDot.classList.toggle('bg-emerald-400', !enable);
+        }
+    };
+
+    const ensureEmbedLoaded = (forceReload = false) => {
+        if (!canInlineEmbed || !iframe || (!forceReload && isLoaded)) {
+            return;
+        }
+        showFallback(false);
+        if (loadingEl) {
+            loadingEl.hidden = false;
+        }
+        iframe.src = embedUrl;
+        isLoaded = true;
+    };
+
+    const showCardPanel = () => {
+        toggleBtn.hidden = true;
+        panel.hidden = false;
+        toggleBtn.setAttribute('aria-expanded', 'true');
+        applyTransform();
+        if (canInlineEmbed) {
+            ensureEmbedLoaded(false);
+        }
+        savePrefs({ dismissed: false });
+        minimizeBtn?.focus();
+    };
+
+    const openPanel = () => {
+        if (!canInlineEmbed && window.innerWidth >= 768) {
+            const opened = launchFloatingPopup();
+            if (opened) {
+                savePrefs({ dismissed: false });
+                return;
+            }
+            if (fallbackText) {
+                fallbackText.textContent = 'Browser memblokir jendela mini otomatis. Izinkan popup atau buka siaran langsung melalui tombol Portal ACO di bawah.';
+            }
+        }
+        showCardPanel();
+    };
+
+    const minimizePanel = (restoreFocus = true) => {
+        panel.hidden = true;
+        toggleBtn.hidden = false;
+        toggleBtn.setAttribute('aria-expanded', 'false');
+        savePrefs({ dismissed: false });
+        if (restoreFocus) {
+            toggleBtn.focus();
+        }
+    };
+
+    const closeWidget = () => {
+        panel.hidden = true;
+        toggleBtn.hidden = false;
+        toggleBtn.setAttribute('aria-expanded', 'false');
+        if (iframe && isLoaded) {
+            iframe.removeAttribute('src');
+            isLoaded = false;
+        }
+        savePrefs({ dismissed: false });
+        toggleBtn.focus();
+    };
+
+    toggleBtn.addEventListener('click', openPanel);
+    minimizeBtn?.addEventListener('click', () => minimizePanel(true));
+    closeBtn?.addEventListener('click', closeWidget);
+    popupBtn?.addEventListener('click', () => {
+        const opened = launchFloatingPopup();
+        if (opened) {
+            minimizePanel(false);
+        }
+    });
+
+    document.querySelectorAll('[data-open-cctv]').forEach((trigger) => {
+        trigger.addEventListener('click', openPanel);
+    });
+
+    fallbackToggleBtn?.addEventListener('click', () => {
+        if (isFallback) {
+            ensureEmbedLoaded(true);
+        } else {
+            showFallback(true);
+        }
+    });
+
+    retryBtn?.addEventListener('click', () => ensureEmbedLoaded(true));
+
+    iframe?.addEventListener('load', () => {
+        if (loadingEl) {
+            loadingEl.hidden = true;
+        }
+    });
+
+    iframe?.addEventListener('error', () => {
+        if (loadingEl) {
+            loadingEl.hidden = true;
+        }
+        showFallback(true);
+    });
+
+    // Pointer Dragging on Header Handle
+    if (dragHandle) {
+        let dragging = false;
+        let startX = 0;
+        let startY = 0;
+        let originX = 0;
+        let originY = 0;
+
+        dragHandle.addEventListener('pointerdown', (event) => {
+            if (event.target.closest?.('button, a')) {
+                return;
+            }
+            dragging = true;
+            startX = event.clientX;
+            startY = event.clientY;
+            originX = offset.x;
+            originY = offset.y;
+            dragHandle.setPointerCapture?.(event.pointerId);
+        });
+
+        dragHandle.addEventListener('pointermove', (event) => {
+            if (!dragging) {
+                return;
+            }
+            offset = clampOffset(originX + (event.clientX - startX), originY + (event.clientY - startY));
+            panel.style.transform = `translate3d(${offset.x}px, ${offset.y}px, 0)`;
+        });
+
+        const stopDrag = () => {
+            if (!dragging) {
+                return;
+            }
+            dragging = false;
+            savePrefs();
+        };
+
+        dragHandle.addEventListener('pointerup', stopDrag);
+        dragHandle.addEventListener('pointercancel', stopDrag);
+
+        // Keyboard movement for accessibility
+        dragHandle.addEventListener('keydown', (event) => {
+            const step = event.shiftKey ? 48 : 24;
+            let moved = true;
+            if (event.key === 'ArrowLeft') {
+                offset.x -= step;
+            } else if (event.key === 'ArrowRight') {
+                offset.x += step;
+            } else if (event.key === 'ArrowUp') {
+                offset.y -= step;
+            } else if (event.key === 'ArrowDown') {
+                offset.y += step;
+            } else {
+                moved = false;
+            }
+            if (moved) {
+                event.preventDefault();
+                applyTransform();
+                savePrefs();
+            }
+        });
+    }
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !panel.hidden) {
+            minimizePanel(true);
+        }
+    });
+
+    window.addEventListener('resize', () => {
+        if (!panel.hidden) {
+            applyTransform();
+        }
+    }, { passive: true });
+};
+
+const initNativeDataViews = () => {
+    document.querySelectorAll('[data-native-filter-scope]').forEach((scope) => {
+        if (scope.dataset.filterBound) {
+            return;
+        }
+        scope.dataset.filterBound = '1';
+
+        const input = scope.querySelector('[data-native-filter]');
+        const items = Array.from(scope.querySelectorAll('[data-filter-item]'));
+        const emptyEl = scope.querySelector('[data-filter-empty]');
+
+        if (!input || items.length === 0) {
+            return;
+        }
+
+        input.addEventListener('input', () => {
+            const q = input.value.trim().toLowerCase();
+            let matchedDesktop = 0;
+            let matchedAny = 0;
+
+            items.forEach((item) => {
+                const text = item.getAttribute('data-search-text') || '';
+                const match = q === '' || text.includes(q);
+                item.hidden = !match;
+                if (match) {
+                    matchedAny += 1;
+                    if (item.getAttribute('data-filter-item') === 'desktop') {
+                        matchedDesktop += 1;
+                    }
+                }
+            });
+
+            if (emptyEl) {
+                emptyEl.hidden = matchedAny > 0 || matchedDesktop > 0;
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-org-chart-stage]').forEach((stage) => {
+        if (stage.dataset.orgBound) {
+            return;
+        }
+        stage.dataset.orgBound = '1';
+
+        const btn = stage.querySelector('[data-org-fullscreen-btn]');
+        const label = stage.querySelector('[data-org-fullscreen-label]');
+        const canvas = stage.querySelector('[data-org-chart-canvas]');
+
+        if (!btn) {
+            return;
+        }
+
+        let isFull = false;
+
+        const toggle = (enable) => {
+            isFull = enable;
+            stage.classList.toggle('fixed', enable);
+            stage.classList.toggle('inset-0', enable);
+            stage.classList.toggle('z-[90]', enable);
+            stage.classList.toggle('flex', enable);
+            stage.classList.toggle('flex-col', enable);
+            stage.classList.toggle('bg-mist', enable);
+            stage.classList.toggle('p-3', enable);
+            stage.classList.toggle('sm:p-5', enable);
+            if (canvas) {
+                canvas.classList.toggle('flex-1', enable);
+            }
+            document.body.style.overflow = enable ? 'hidden' : '';
+            btn.setAttribute('aria-pressed', enable ? 'true' : 'false');
+            if (label) {
+                label.textContent = enable ? 'Tutup Layar Penuh (Esc)' : 'Layar Penuh';
+            }
+        };
+
+        btn.addEventListener('click', () => toggle(!isFull));
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && isFull) {
+                toggle(false);
+                btn.focus();
+            }
+        });
+    });
+};
+
+const initLiveClock = () => {
+    const roots = Array.from(document.querySelectorAll('[data-live-clock]'));
+    if (roots.length === 0) {
+        return;
+    }
+
+    const renderAll = () => {
+        const now = new Date();
+        roots.forEach((root) => {
+            const textEl = root.querySelector('[data-live-clock-text]');
+            if (!textEl) {
+                return;
+            }
+            const tz = root.getAttribute('data-clock-tz') || 'Asia/Makassar';
+            const tzLabel = root.getAttribute('data-clock-tz-label') || 'WITA';
+
+            try {
+                const datePart = new Intl.DateTimeFormat('id-ID', {
+                    timeZone: tz,
+                    weekday: 'long',
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                }).format(now);
+
+                const timePart = new Intl.DateTimeFormat('id-ID', {
+                    timeZone: tz,
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false,
+                }).format(now).replace(/\./g, ':');
+
+                textEl.textContent = `${datePart} \u00B7 ${timePart} ${tzLabel}`;
+                textEl.setAttribute('datetime', now.toISOString());
+            } catch {
+                // Keep server-rendered timestamp when browser Intl lacks timezone support
+            }
+        });
+    };
+
+    let timer = null;
+    const start = () => {
+        if (timer !== null) {
+            return;
+        }
+        renderAll();
+        timer = window.setInterval(renderAll, 1000);
+    };
+
+    const stop = () => {
+        if (timer !== null) {
+            window.clearInterval(timer);
+            timer = null;
+        }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            stop();
+        } else {
+            start();
+        }
+    });
+
+    start();
+};
+
+const initScheduleTicker = () => {
+    document.querySelectorAll('[data-schedule-ticker]').forEach((scroller) => {
+        if (scroller.dataset.tickerBound) {
+            return;
+        }
+        scroller.dataset.tickerBound = '1';
+
+        const panel = scroller.closest('[data-home-tabpanel]') || scroller.parentElement;
+        const toggleBtn = panel?.querySelector('[data-schedule-ticker-toggle]');
+
+        let userPaused = isReducedMotionActive();
+        let interacting = false;
+        let resumeTimer = null;
+        let rafId = null;
+        let lastTime = 0;
+        let endPauseUntil = 0;
+        let waitingReset = false;
+        let scrollPos = scroller.scrollTop;
+        const speedPxPerSec = 24;
+
+        const syncButton = () => {
+            if (!toggleBtn) {
+                return;
+            }
+            toggleBtn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
+            toggleBtn.textContent = userPaused ? 'Putar' : 'Jeda';
+        };
+
+        const pauseTemporarily = (ms = 2200) => {
+            interacting = true;
+            waitingReset = false;
+            if (resumeTimer) {
+                window.clearTimeout(resumeTimer);
+            }
+            resumeTimer = window.setTimeout(() => {
+                scrollPos = scroller.scrollTop;
+                interacting = false;
+            }, ms);
+        };
+
+        const tick = (now) => {
+            rafId = window.requestAnimationFrame(tick);
+
+            if (lastTime === 0) {
+                lastTime = now;
+                return;
+            }
+
+            const dt = Math.min(0.1, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (userPaused || interacting || document.hidden || panel?.hidden || isReducedMotionActive()) {
+                return;
+            }
+
+            const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+            if (maxScroll <= 4) {
+                return;
+            }
+
+            if (endPauseUntil > now) {
+                return;
+            }
+
+            if (waitingReset) {
+                waitingReset = false;
+                scrollPos = 0;
+                scroller.scrollTop = 0;
+                endPauseUntil = now + 900;
+                return;
+            }
+
+            scrollPos += speedPxPerSec * dt;
+            if (scrollPos >= maxScroll) {
+                scroller.scrollTop = maxScroll;
+                waitingReset = true;
+                endPauseUntil = now + 1400;
+                return;
+            }
+
+            scroller.scrollTop = scrollPos;
+        };
+
+        scroller.addEventListener('mouseenter', () => {
+            interacting = true;
+            if (resumeTimer) {
+                window.clearTimeout(resumeTimer);
+            }
+        });
+        scroller.addEventListener('mouseleave', () => {
+            scrollPos = scroller.scrollTop;
+            interacting = false;
+        });
+        scroller.addEventListener('focusin', () => {
+            interacting = true;
+        });
+        scroller.addEventListener('focusout', () => {
+            scrollPos = scroller.scrollTop;
+            interacting = false;
+        });
+        scroller.addEventListener('wheel', () => pauseTemporarily(2500), { passive: true });
+        scroller.addEventListener('touchstart', () => pauseTemporarily(3000), { passive: true });
+        scroller.addEventListener('pointerdown', () => pauseTemporarily(3000), { passive: true });
+
+        toggleBtn?.addEventListener('click', () => {
+            userPaused = !userPaused;
+            scrollPos = scroller.scrollTop;
+            syncButton();
+        });
+
+        window.addEventListener('satker:motion-change', (event) => {
+            if (event.detail?.reduced) {
+                userPaused = true;
+                syncButton();
+            }
+        });
+
+        syncButton();
+        rafId = window.requestAnimationFrame(tick);
+    });
+};
+
 const boot = () => {
     initNavigation();
     initPublicCommandSearch();
+    initLiveClock();
     initScrollReveal();
     initLinkPrefetch();
     initAccessibilityWidget();
     initHeroSlider();
+    initHomeTodayTabs();
+    initScheduleTicker();
+    initFloatingCctvWidget();
     initReadProgress();
     initSimtepaTabs();
+    initNativeDataViews();
     initPostCommentCaptcha();
     initShareCopy();
     initImageErrorFallback();

@@ -465,9 +465,24 @@
                 </ul>
             </nav>
 
-            <div class="hidden shrink-0 items-center gap-2 border-l border-hairline pl-4 font-mono text-[11px] text-ink-muted xl:flex">
-                <span class="inline-block size-2 rounded-full bg-primary" aria-hidden="true"></span>
-                <span>PTSP {{ $fmtJam($monThuOpen) }}-{{ $fmtJam($monThuClose) }} {{ $tzLabel }}</span>
+            @php
+                $clockTz = (string) config('app.timezone', 'Asia/Makassar');
+                $nowLocal = now()->timezone($clockTz);
+            @endphp
+            <div
+                data-live-clock
+                data-clock-tz="{{ $clockTz }}"
+                data-clock-tz-label="{{ $tzLabel }}"
+                aria-live="off"
+                class="hidden shrink-0 items-center gap-2 border-l border-hairline pl-4 font-mono text-[11px] text-ink-body lg:flex"
+            >
+                <svg class="size-3.5 shrink-0 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+                </svg>
+                <time data-live-clock-text datetime="{{ $nowLocal->toIso8601String() }}" class="whitespace-nowrap tabular-nums">
+                    {{ \App\Support\Tanggal::format($nowLocal, 'l, d M Y') }} &middot; {{ $nowLocal->format('H:i:s') }} {{ $tzLabel }}
+                </time>
             </div>
         </div>
     </div>
@@ -554,22 +569,55 @@
         {{ $slot }}
     </main>
 
-    <!-- Civic Footer (3 Columns) -->
+    <!-- Civic Footer (Modern Compact 3 Columns + Logo & Floating CCTV Trigger) -->
     <footer @class(['border-t-4 border-gold bg-obsidian text-white', 'mt-12' => ! $flushFooter])>
-        <div class="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3 lg:px-8">
-            <div>
-                <h2 class="font-serif text-lg font-bold text-white">{{ $satkerName }}</h2>
-                <p class="mt-2 text-xs leading-relaxed text-emerald-100">
+        <div class="mx-auto grid max-w-7xl gap-8 px-4 py-9 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
+            <div class="lg:col-span-5">
+                <div class="flex items-center gap-3.5">
+                    @if ($satker?->logo_path && $logoImgAttrs)
+                        <img
+                            src="{{ $logoImgAttrs['src'] }}"
+                            @if ($logoImgAttrs['srcset']) srcset="{{ $logoImgAttrs['srcset'] }}" sizes="{{ $logoImgAttrs['sizes'] }}" @endif
+                            alt="Logo Resmi {{ $satkerName }}"
+                            width="48"
+                            height="48"
+                            loading="lazy"
+                            decoding="async"
+                            class="size-12 shrink-0 rounded-xl border border-white/15 bg-white object-contain p-1"
+                        />
+                    @else
+                        <div aria-hidden="true" class="flex size-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-primary text-amber-300">
+                            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 3v18" />
+                                <path d="M5 7h14" />
+                                <path d="M8 21h8" />
+                                <path d="M5 7l-3 6h6l-3-6z" />
+                                <path d="M19 7l-3 6h6l-3-6z" />
+                            </svg>
+                        </div>
+                    @endif
+                    <div class="min-w-0">
+                        <h2 class="font-serif text-lg leading-snug font-bold text-white">{{ $satkerName }}</h2>
+                        <p class="text-xs text-emerald-100/85">{{ $tingkatLabel }} &middot; Mahkamah Agung RI</p>
+                    </div>
+                </div>
+
+                <p class="mt-3 text-xs leading-relaxed text-emerald-100/90">
                     {{ $satker?->formattedAddress() ?: 'Alamat kantor satuan kerja belum dikonfigurasi.' }}
                 </p>
+
                 <dl class="mt-3 space-y-1 text-xs text-emerald-100">
-                    @if ($satker?->telepon)
-                        <div><dt class="inline font-semibold">Telepon:</dt> <dd class="inline">{{ $satker->telepon }}</dd></div>
+                    @if ($satker?->telepon || $satker?->email)
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                            @if ($satker?->telepon)
+                                <div><dt class="inline font-semibold text-white">Telepon:</dt> <dd class="inline font-mono text-[11.5px]">{{ $satker->telepon }}</dd></div>
+                            @endif
+                            @if ($satker?->email)
+                                <div><dt class="inline font-semibold text-white">Surel:</dt> <dd class="inline font-mono text-[11.5px]">{{ $satker->email }}</dd></div>
+                            @endif
+                        </div>
                     @endif
-                    @if ($satker?->email)
-                        <div><dt class="inline font-semibold">Surel:</dt> <dd class="inline">{{ $satker->email }}</dd></div>
-                    @endif
-                    <div class="mt-2 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                    <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                         <dt class="shrink-0 font-semibold text-amber-300">Jam Kerja:</dt>
                         <dd class="font-mono text-2xs leading-relaxed text-amber-200">
                             <span class="whitespace-nowrap">Senin - Kamis {{ $fmtJam($monThuOpen) }}-{{ $fmtJam($monThuClose) }}</span>
@@ -578,42 +626,40 @@
                         </dd>
                     </div>
                 </dl>
+
                 @php $footerSocials = $satker?->socialChannels() ?? []; @endphp
                 @if ($footerSocials !== [])
-                    <div class="mt-4">
-                        <p class="font-mono text-2xs font-bold tracking-wider text-amber-300 uppercase">Sosial Media Resmi</p>
-                        <div class="mt-2 flex flex-wrap gap-2">
-                            @foreach ($footerSocials as $fSoc)
-                                <a
-                                    href="{{ $fSoc['url'] }}"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    aria-label="{{ $fSoc['description'] }}"
-                                    class="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-white/20 bg-white/10 px-2.5 text-2xs font-semibold text-white hover:border-gold hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
-                                >
-                                    <span>{{ $fSoc['label'] }}</span>
-                                    <span aria-hidden="true">&nearr;</span>
-                                </a>
-                            @endforeach
-                        </div>
+                    <div class="mt-3.5 flex flex-wrap gap-2">
+                        @foreach ($footerSocials as $fSoc)
+                            <a
+                                href="{{ $fSoc['url'] }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="{{ $fSoc['description'] }}"
+                                class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.08] px-2.5 text-2xs font-semibold text-white transition-colors hover:border-gold hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+                            >
+                                <span>{{ $fSoc['label'] }}</span>
+                                <span aria-hidden="true">&nearr;</span>
+                            </a>
+                        @endforeach
                     </div>
                 @endif
             </div>
 
-            <div>
-                <h2 class="font-serif text-base font-bold text-amber-300">Informasi &amp; Layanan Portal</h2>
-                <ul class="mt-3 space-y-2 text-xs text-emerald-100">
-                    <li><a href="{{ route('public.accessibility') }}" class="hover:underline">Pernyataan &amp; Panduan Aksesibilitas</a></li>
-                    <li><a href="{{ route('public.sitemap') }}" class="hover:underline">Peta Situs Portal</a></li>
-                    <li><a href="{{ route('public.visitor-stats') }}" class="hover:underline">Statistik Pengunjung</a></li>
-                    <li><a href="{{ route('public.system-status') }}" class="hover:underline">Status Keamanan &amp; Versi Sistem</a></li>
-                    <li><a href="{{ route('public.search') }}" class="hover:underline">Pencarian Informasi Publik</a></li>
+            <div class="lg:col-span-4">
+                <h2 class="font-mono text-[11px] font-bold tracking-wider text-amber-300 uppercase">Informasi &amp; Kepatuhan Portal</h2>
+                <ul class="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-xs text-emerald-100 sm:grid-cols-2">
+                    <li><a href="{{ route('public.accessibility') }}" class="hover:text-white hover:underline">Panduan Aksesibilitas</a></li>
+                    <li><a href="{{ route('public.sitemap') }}" class="hover:text-white hover:underline">Peta Situs Portal</a></li>
+                    <li><a href="{{ route('public.visitor-stats') }}" class="hover:text-white hover:underline">Statistik Pengunjung</a></li>
+                    <li><a href="{{ route('public.system-status') }}" class="hover:text-white hover:underline">Status Keamanan Sistem</a></li>
+                    <li><a href="{{ route('public.search') }}" class="hover:text-white hover:underline">Pencarian Informasi</a></li>
                     @foreach ($footerMenus as $fMenu)
                         <li>
                             <a
                                 href="{{ $fMenu->resolvedUrl() }}"
                                 @if ($fMenu->open_in_new_tab) target="_blank" rel="noopener noreferrer" @endif
-                                class="hover:underline"
+                                class="hover:text-white hover:underline"
                             >
                                 {{ $fMenu->title }}
                             </a>
@@ -622,63 +668,49 @@
                 </ul>
             </div>
 
-            <div>
-                <h2 class="font-serif text-base font-bold text-amber-300">Portal Layanan Nasional &amp; MARI</h2>
-                <ul class="mt-3 space-y-2 text-xs text-emerald-100">
+            <div class="lg:col-span-3">
+                @php
+                    $safePtaUrl = \App\Support\SafeHtml::cleanUrl($satker?->pta_url);
+                    $safeSkmUrl = \App\Support\SafeHtml::cleanUrl($satker?->skm_url);
+                @endphp
+
+                <h2 class="font-mono text-[11px] font-bold tracking-wider text-amber-300 uppercase">
+                    Portal Layanan Nasional
+                </h2>
+
+                <ul class="mt-3 space-y-1.5 text-xs text-emerald-100">
                     <li>
-                        <a href="https://www.mahkamahagung.go.id" target="_blank" rel="noopener noreferrer" class="hover:underline">
-                            Mahkamah Agung Republik Indonesia
+                        <a href="https://www.mahkamahagung.go.id" target="_blank" rel="noopener noreferrer" class="hover:text-white hover:underline">
+                            Mahkamah Agung RI &nearr;
                         </a>
                     </li>
                     <li>
-                        <a href="https://badilag.mahkamahagung.go.id" target="_blank" rel="noopener noreferrer" class="hover:underline">
-                            Direktorat Jenderal Badilag MARI
+                        <a href="https://badilag.mahkamahagung.go.id" target="_blank" rel="noopener noreferrer" class="hover:text-white hover:underline">
+                            Ditjen Badilag MARI &nearr;
                         </a>
                     </li>
-                    @php $safePtaUrl = \App\Support\SafeHtml::cleanUrl($satker?->pta_url); @endphp
                     @if ($safePtaUrl)
                         <li>
-                            <a href="{{ $safePtaUrl }}" target="_blank" rel="noopener noreferrer" class="hover:underline">
-                                {{ $satker->pta_nama ?: 'Pengadilan Tinggi Agama (Tingkat Banding)' }}
+                            <a href="{{ $safePtaUrl }}" target="_blank" rel="noopener noreferrer" class="hover:text-white hover:underline">
+                                {{ $satker->pta_nama ?: 'Pengadilan Tinggi Agama' }} &nearr;
                             </a>
                         </li>
                     @endif
                     <li>
-                        <a href="{{ \App\Support\SafeHtml::cleanUrl($satker?->sipp_url) ?? 'https://sipp.mahkamahagung.go.id' }}" target="_blank" rel="noopener noreferrer" class="hover:underline">
-                            Penelusuran Perkara (SIPP)
+                        <a href="{{ \App\Support\SafeHtml::cleanUrl($satker?->sipp_url) ?? 'https://sipp.mahkamahagung.go.id' }}" target="_blank" rel="noopener noreferrer" class="hover:text-white hover:underline">
+                            Penelusuran Perkara (SIPP) &nearr;
                         </a>
                     </li>
                     <li>
-                        <a href="{{ \App\Support\SafeHtml::cleanUrl($satker?->ecourt_url) ?? 'https://ecourt.mahkamahagung.go.id' }}" target="_blank" rel="noopener noreferrer" class="hover:underline">
-                            Layanan Elektronik (e-Court MARI)
+                        <a href="{{ \App\Support\SafeHtml::cleanUrl($satker?->ecourt_url) ?? 'https://ecourt.mahkamahagung.go.id' }}" target="_blank" rel="noopener noreferrer" class="hover:text-white hover:underline">
+                            Layanan Elektronik (e-Court) &nearr;
                         </a>
                     </li>
                     <li>
-                        <a href="{{ \App\Support\SafeHtml::cleanUrl($satker?->direktori_putusan_url) ?? 'https://putusan3.mahkamahagung.go.id' }}" target="_blank" rel="noopener noreferrer" class="hover:underline">
-                            Direktori Putusan Mahkamah Agung RI
+                        <a href="{{ $safeSkmUrl ?? route('public.page', ['slug' => 'layanan-publik/survei-pelayanan']) }}" @if($safeSkmUrl) target="_blank" rel="noopener noreferrer" @endif class="hover:text-white hover:underline">
+                            Survei SKM, SPAK &amp; SPKP
                         </a>
                     </li>
-                    <li>
-                        <a href="{{ \App\Support\SafeHtml::cleanUrl($satker?->siwas_url) ?? 'https://siwas.mahkamahagung.go.id' }}" target="_blank" rel="noopener noreferrer" class="hover:underline">
-                            Pengawasan &amp; Pengaduan (SIWAS MARI)
-                        </a>
-                    </li>
-                    @php
-                        $safeSkmUrl = \App\Support\SafeHtml::cleanUrl($satker?->skm_url);
-                        $safeFooterCctvUrl = \App\Support\SafeHtml::cleanUrl($satker?->cctv_aco_url);
-                    @endphp
-                    <li>
-                        <a href="{{ $safeSkmUrl ?? route('public.page', ['slug' => 'layanan-publik/survei-pelayanan']) }}" @if($safeSkmUrl) target="_blank" rel="noopener noreferrer" @endif class="hover:underline">
-                            Survei Kepuasan &amp; Anti Korupsi (SKM, SPAK &amp; SPKP)
-                        </a>
-                    </li>
-                    @if ($safeFooterCctvUrl)
-                        <li>
-                            <a href="{{ $safeFooterCctvUrl }}" target="_blank" rel="noopener noreferrer" class="hover:underline">
-                                {{ $satker?->cctv_aco_label ?: 'Access CCTV Online (ACO)' }}
-                            </a>
-                        </li>
-                    @endif
                 </ul>
             </div>
         </div>
@@ -686,7 +718,7 @@
         <div class="border-t border-emerald-900/70 bg-black/25">
             <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-2xs text-emerald-100 sm:px-6 lg:px-8">
                 <p>Hak Cipta &copy; {{ date('Y') }} {{ $satkerName }}.</p>
-                <p class="font-mono">SatkerCMS v{{ config('satker.cms_version', '1.0.0-dev') }}</p>
+                <p class="font-mono text-amber-200/90">SatkerCMS v{{ config('satker.cms_version', '1.0.0-dev') }}</p>
             </div>
         </div>
     </footer>
@@ -744,5 +776,6 @@
     </nav>
 
     <x-accessibility-widget />
+    <x-floating-cctv-widget :satker="$satker" />
 </body>
 </html>

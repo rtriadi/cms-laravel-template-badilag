@@ -133,6 +133,7 @@ class SecurityHeadersMiddleware
                     'siwas_url',
                     'direktori_putusan_url',
                     'cctv_aco_url',
+                    'cctv_stream_url',
                     'pta_url',
                     'video_profil_url',
                     'video_ptsp_url',

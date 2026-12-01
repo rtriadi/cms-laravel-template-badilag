@@ -6,6 +6,7 @@
 @source '../views/public/**/*.blade.php';
 @source '../views/components/layouts/public.blade.php';
 @source '../views/components/accessibility-widget.blade.php';
+@source '../views/components/floating-cctv-widget.blade.php';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -217,6 +218,69 @@
         border-color 180ms ease;
 }
 
+.pub-portal-card {
+    transition:
+        transform 240ms var(--ease-judicial),
+        box-shadow 240ms var(--ease-judicial),
+        border-color 200ms ease,
+        background-color 180ms ease;
+}
+
+.pub-portal-arrow {
+    transition:
+        transform 220ms var(--ease-judicial),
+        background-color 180ms ease,
+        border-color 180ms ease,
+        color 180ms ease;
+}
+
+.pub-lead-scrim {
+    background: linear-gradient(
+        180deg,
+        rgba(2, 44, 32, 0.16) 0%,
+        rgba(2, 44, 32, 0.58) 46%,
+        rgba(2, 44, 32, 0.94) 100%
+    );
+}
+
+html.a11y-hc .pub-lead-scrim {
+    background: rgba(0, 0, 0, 0.88) !important;
+}
+
+@keyframes pubLivePulse {
+    0% {
+        transform: scale(0.95);
+        opacity: 0.72;
+    }
+    70% {
+        transform: scale(2.1);
+        opacity: 0;
+    }
+    100% {
+        transform: scale(2.1);
+        opacity: 0;
+    }
+}
+
+.pub-live-ring {
+    animation: pubLivePulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes pubTabPanelEnter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.pub-tab-panel:not([hidden]) {
+    animation: pubTabPanelEnter 220ms var(--ease-judicial) both;
+}
+
 .pub-nav-link {
     position: relative;
     transition:
@@ -362,14 +426,18 @@ html.a11y-hc .pub-banner-scrim {
 @media (prefers-reduced-motion: reduce) {
     .pub-slide-enter,
     .pub-media-enter,
-    .pub-slider-progress-bar {
+    .pub-slider-progress-bar,
+    .pub-live-ring,
+    .pub-tab-panel {
         animation: none !important;
     }
 }
 
 .a11y-no-motion .pub-slide-enter,
 .a11y-no-motion .pub-media-enter,
-.a11y-no-motion .pub-slider-progress-bar {
+.a11y-no-motion .pub-slider-progress-bar,
+.a11y-no-motion .pub-live-ring,
+.a11y-no-motion .pub-tab-panel {
     animation: none !important;
 }
 
@@ -404,8 +472,19 @@ html.a11y-hc .pub-banner-scrim {
         transform: translateX(4px);
     }
 
-    .pub-card:hover .pub-icon-tile {
-        transform: scale(1.06);
+    .pub-card:hover .pub-icon-tile,
+    .pub-portal-card:hover .pub-icon-tile {
+        transform: scale(1.07);
+    }
+
+    .pub-portal-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 14px 28px -12px rgba(2, 44, 32, 0.18), 0 4px 12px -4px rgba(2, 44, 32, 0.08);
+        border-color: rgba(5, 110, 79, 0.45);
+    }
+
+    .pub-portal-card:hover .pub-portal-arrow {
+        transform: translate(2px, -2px);
     }
 
     .pub-card:hover .pub-img-zoom {
@@ -473,7 +552,7 @@ html.a11y-hc .pub-banner-scrim {
 }
 
 #a11y-panel:not([hidden]) {
-    transform-origin: bottom right;
+    transform-origin: bottom left;
     opacity: 1;
     transform: translateY(0) scale(1);
     transition:
@@ -483,6 +562,18 @@ html.a11y-hc .pub-banner-scrim {
     @starting-style {
         opacity: 0;
         transform: translateY(6px) scale(0.96);
+    }
+}
+
+#cctv-floating-panel:not([hidden]) {
+    transform-origin: bottom right;
+    opacity: 1;
+    transition:
+        opacity 200ms var(--ease-judicial),
+        box-shadow 200ms ease;
+
+    @starting-style {
+        opacity: 0;
     }
 }
 
@@ -496,6 +587,7 @@ html.a11y-hc .pub-banner-scrim {
     footer,
     [data-mobile-bottom-bar],
     [data-a11y-widget],
+    [data-cctv-widget],
     #mobile-nav-drawer,
     #public-search-modal,
     .pub-progress-bar,

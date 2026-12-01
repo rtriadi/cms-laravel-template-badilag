@@ -1,4 +1,4 @@
-<div class="fixed right-4 bottom-20 z-40 sm:right-6 lg:bottom-6" data-a11y-widget>
+<div class="fixed left-4 bottom-20 z-40 sm:left-6 lg:bottom-6" data-a11y-widget>
     <button
         id="a11y-toggle-btn"
         type="button"
@@ -22,12 +22,9 @@
         class="mt-3 max-h-[calc(100vh-7rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-hairline bg-white p-4 text-ink shadow-2xl"
     >
         <div class="flex items-center justify-between border-b border-hairline pb-2.5">
-            <div>
-                <span class="font-mono text-2xs font-bold text-primary uppercase">WCAG 2.2 AA/AAA</span>
-                <h2 id="a11y-panel-title" class="font-serif text-base font-bold text-ink">
-                    Menu Aksesibilitas
-                </h2>
-            </div>
+            <h2 id="a11y-panel-title" class="font-serif text-base font-bold text-ink">
+                Menu Aksesibilitas
+            </h2>
             <button
                 id="a11y-close-btn"
                 type="button"
