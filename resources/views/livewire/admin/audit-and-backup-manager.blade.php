@@ -42,7 +42,7 @@
                 'links' => ['Pemeriksaan Tautan', $linkStats['broken'] + $linkStats['healthy']],
                 'redirects' => ['Redirect 301', $redirects?->total()],
                 'activity' => ['Log Aktivitas', $activities->count()],
-                'backup' => ['Lingkungan & Backup', count($backups)],
+                'backup' => ['Lingkungan & Backup', $backupTotalCount],
             ] as $tKey => [$tLabel, $tCount])
                 <button
                     type="button"
@@ -56,7 +56,11 @@
                     ])
                 >
                     <span>{{ $tLabel }}</span>
-                    @if ($tCount !== null)
+                    @if ($tKey === 'backup' && $isSuperAdmin && (($migrationStatus['pending_count'] ?? 0) > 0))
+                        <span class="rounded-md bg-amber-100 px-2 py-0.5 font-mono text-xs font-semibold text-amber-900">
+                            {{ $migrationStatus['pending_count'] }} migrasi
+                        </span>
+                    @elseif ($tCount !== null)
                         <span @class([
                             'rounded-md px-2 py-0.5 font-mono text-xs font-semibold',
                             'bg-primary-soft text-primary' => $tab === $tKey,
@@ -301,18 +305,127 @@
                                 Gunakan perintah Artisan berikut di terminal peladen dengan hak akses operator infrastruktur:
                             </p>
                             <div class="mt-3 space-y-2 font-mono text-xs">
-                                <div class="rounded-lg border border-hairline bg-white p-2.5 text-ink">php artisan backup:run</div>
-                                <div class="rounded-lg border border-hairline bg-white p-2.5 text-ink">php artisan cms:update --dry-run</div>
+                                <div class="rounded-lg border border-hairline bg-white p-2.5 text-ink">php artisan backup:run --only-db</div>
+                                <div class="rounded-lg border border-hairline bg-white p-2.5 text-ink">php artisan migrate --force</div>
                                 <div class="rounded-lg border border-hairline bg-white p-2.5 text-ink">php artisan cms:update</div>
                             </div>
                         </div>
                     </div>
 
+                    @if ($isSuperAdmin && is_array($migrationStatus))
+                        @php
+                            $pendingMigrations = $migrationStatus['pending'] ?? [];
+                            $pendingCount = (int) ($migrationStatus['pending_count'] ?? 0);
+                            $ranCount = (int) ($migrationStatus['ran_count'] ?? 0);
+                            $totalCount = (int) ($migrationStatus['total_count'] ?? 0);
+                            $migrationError = $migrationStatus['error'] ?? null;
+                        @endphp
+                        <div class="rounded-xl border border-hairline bg-mist p-5">
+                            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h2 class="text-base font-bold text-ink">Pemeliharaan Database &amp; Cache (cPanel Tanpa Terminal)</h2>
+                                    @if ($migrationError)
+                                        <span class="rounded-md bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                                            Gagal Memeriksa
+                                        </span>
+                                    @elseif ($pendingCount > 0)
+                                        <span class="rounded-md bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                                            {{ $pendingCount }} Migrasi Tertunda
+                                        </span>
+                                    @else
+                                        <span class="rounded-md bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                                            Skema Mutakhir ({{ $ranCount }}/{{ $totalCount }})
+                                        </span>
+                                    @endif
+                                </div>
+
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        wire:click="clearApplicationCache"
+                                        wire:loading.attr="disabled"
+                                        wire:target="clearApplicationCache"
+                                        class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-hairline bg-white px-3.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary disabled:opacity-60 sm:min-h-9"
+                                    >
+                                        <span wire:loading.remove wire:target="clearApplicationCache">Segarkan Cache Aplikasi</span>
+                                        <span wire:loading wire:target="clearApplicationCache">Menyegarkan cache...</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        wire:click="runDatabaseMigrations"
+                                        wire:confirm="Jalankan migrasi database tertunda sekarang? Pastikan Anda sudah membuat backup database terlebih dahulu."
+                                        wire:loading.attr="disabled"
+                                        wire:target="runDatabaseMigrations"
+                                        class="inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-60 sm:min-h-9"
+                                    >
+                                        <span wire:loading.remove wire:target="runDatabaseMigrations">
+                                            {{ $pendingCount > 0 ? 'Jalankan '.$pendingCount.' Migrasi Tertunda' : 'Periksa & Jalankan Migrasi' }}
+                                        </span>
+                                        <span wire:loading wire:target="runDatabaseMigrations">Menjalankan migrasi...</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <p class="mt-3 text-xs leading-relaxed text-ink-muted">
+                                Menjalankan <span class="font-mono">migrate --force</span> dan <span class="font-mono">optimize:clear</span> langsung di dalam proses PHP (tanpa Terminal SSH, tanpa Cron, dan tanpa <span class="font-mono">proc_open</span>). Cocok untuk pembaruan manual melalui File Manager cPanel.
+                            </p>
+
+                            @if ($migrationError)
+                                <div role="alert" class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
+                                    {{ $migrationError }}
+                                </div>
+                            @elseif ($pendingCount > 0)
+                                <div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
+                                    <p class="font-semibold">Daftar migrasi yang belum dijalankan pada driver <span class="font-mono">{{ $migrationStatus['database_driver'] }}</span>:</p>
+                                    <ul class="mt-2 space-y-1 font-mono text-[11px]">
+                                        @foreach ($pendingMigrations as $pendingName)
+                                            <li class="break-all">&bull; {{ $pendingName }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+
+                            @if ($maintenanceOutput)
+                                <div class="mt-3">
+                                    <p class="mb-1.5 text-xs font-semibold text-ink">Keluaran Terakhir</p>
+                                    <pre class="max-h-56 overflow-x-auto overflow-y-auto whitespace-pre-wrap rounded-lg border border-hairline bg-white p-3 font-mono text-[11px] leading-relaxed text-ink">{{ $maintenanceOutput }}</pre>
+                                </div>
+                            @endif
+                        </div>
+                    @endif
+
+                    @php
+                        $backupOverBudget = $backupTotalBytes > ($backupMaxStorageMb * 1048576);
+                    @endphp
                     <div class="rounded-xl border border-hairline bg-mist p-5">
                         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
-                            <h2 class="text-base font-bold text-ink">Arsip Backup Terbaru</h2>
-                            @if (auth()->user()?->hasRole('super_admin'))
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 class="text-base font-bold text-ink">Arsip Backup Terbaru</h2>
+                                @if ($backupTotalCount > 0)
+                                    <span @class([
+                                        'rounded-md px-2.5 py-0.5 font-mono text-xs font-semibold',
+                                        'bg-amber-100 text-amber-900' => $backupOverBudget,
+                                        'bg-white text-ink-body border border-hairline' => ! $backupOverBudget,
+                                    ])>
+                                        {{ $backupTotalCount }} arsip &middot; Total {{ $formattedBackupTotal }}
+                                    </span>
+                                @endif
+                            </div>
+                            @if ($isSuperAdmin)
                                 <div class="flex flex-wrap items-center gap-2">
+                                    @if ($backupTotalCount > 1)
+                                        <button
+                                            type="button"
+                                            wire:click="pruneOldBackups"
+                                            wire:confirm="Hapus {{ $backupTotalCount - 1 }} arsip backup lama dan sisakan hanya 1 arsip terbaru?"
+                                            wire:loading.attr="disabled"
+                                            wire:target="pruneOldBackups"
+                                            class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-red-200 bg-white px-3.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60 sm:min-h-9"
+                                        >
+                                            <span wire:loading.remove wire:target="pruneOldBackups">Bersihkan Arsip Lama</span>
+                                            <span wire:loading wire:target="pruneOldBackups">Membersihkan...</span>
+                                        </button>
+                                    @endif
                                     <button type="button" wire:click="queueBackup" wire:loading.attr="disabled" wire:target="queueBackup" class="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-hairline bg-white px-3.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary disabled:opacity-60 sm:min-h-9">
                                         <span wire:loading.remove wire:target="queueBackup">Antrekan Latar Belakang</span>
                                         <span wire:loading wire:target="queueBackup">Mengantrekan...</span>
@@ -344,27 +457,53 @@
                             </div>
                         @endif
                         <p class="mt-3 text-xs text-ink-muted">
-                            Backup otomatis berjalan setiap hari pukul 02.00 melalui jadwal cron <span class="font-mono">schedule:run</span>. Arsip disimpan di disk privat dan hanya dapat diunduh Super Admin.
+                            Backup database otomatis berjalan setiap hari pukul 02.00 melalui jadwal cron <span class="font-mono">schedule:run</span> (mode database saja agar ukuran arsip ringkas) dan pembersihan otomatis pukul 03.00 (batas {{ number_format($backupMaxStorageMb) }} MB). Arsip disimpan di disk privat dan hanya dapat diunduh atau dihapus Super Admin.
                         </p>
                         @if ($backups === [])
                             <p class="py-8 text-center text-sm text-ink-muted">Belum ada arsip backup pada disk privat.</p>
                         @else
                             <ul class="mt-4 space-y-2.5">
                                 @foreach ($backups as $backup)
+                                    @php
+                                        $backupSizeLabel = $backup['size'] >= 1073741824
+                                            ? number_format($backup['size'] / 1073741824, 2).' GB'
+                                            : ($backup['size'] >= 1048576
+                                                ? number_format($backup['size'] / 1048576, 2).' MB'
+                                                : number_format($backup['size'] / 1024, 1).' KB');
+                                    @endphp
                                     <li wire:key="backup-{{ $backup['name'] }}" class="flex flex-col gap-2 rounded-xl border border-hairline bg-white p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
                                         <div class="min-w-0">
                                             <p class="break-all font-mono font-semibold text-ink">{{ $backup['name'] }}</p>
                                             <p class="mt-0.5 text-ink-muted">
-                                                {{ $backup['size'] >= 1048576 ? number_format($backup['size'] / 1048576, 2).' MB' : number_format($backup['size'] / 1024, 1).' KB' }}
-                                                &middot; {{ \Illuminate\Support\Carbon::createFromTimestamp($backup['modified'])->format('d M Y, H:i') }}
+                                                {{ $backupSizeLabel }}
+                                                &middot; {{ \App\Support\Tanggal::format(\Illuminate\Support\Carbon::createFromTimestamp($backup['modified']), 'd M Y, H:i') }}
                                             </p>
                                         </div>
-                                        <button type="button" wire:click="downloadBackup('{{ $backup['name'] }}')" class="inline-flex min-h-11 w-fit shrink-0 cursor-pointer items-center rounded-lg border border-hairline bg-white px-3.5 text-xs font-semibold text-primary hover:border-primary hover:bg-primary-soft sm:min-h-9">
-                                            Unduh
-                                        </button>
+                                        @if ($isSuperAdmin)
+                                            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                                                <button type="button" wire:click="downloadBackup('{{ $backup['name'] }}')" class="inline-flex min-h-11 w-fit shrink-0 cursor-pointer items-center rounded-lg border border-hairline bg-white px-3.5 text-xs font-semibold text-primary hover:border-primary hover:bg-primary-soft sm:min-h-9">
+                                                    Unduh
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    wire:click="deleteBackup('{{ $backup['name'] }}')"
+                                                    wire:confirm="Hapus arsip backup {{ $backup['name'] }} secara permanen? Tindakan ini tidak dapat dibatalkan."
+                                                    wire:loading.attr="disabled"
+                                                    wire:target="deleteBackup('{{ $backup['name'] }}')"
+                                                    class="inline-flex min-h-11 w-fit shrink-0 cursor-pointer items-center rounded-lg border border-red-200 bg-white px-3.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60 sm:min-h-9"
+                                                >
+                                                    Hapus
+                                                </button>
+                                            </div>
+                                        @endif
                                     </li>
                                 @endforeach
                             </ul>
+                            @if ($backupTotalCount > count($backups))
+                                <p class="mt-3 text-xs text-ink-muted">
+                                    Menampilkan {{ count($backups) }} arsip terbaru dari total {{ $backupTotalCount }} arsip tersimpan. Gunakan tombol <strong>Bersihkan Arsip Lama</strong> untuk menghapus arsip lama sekaligus.
+                                </p>
+                            @endif
                         @endif
                     </div>
                 </div>

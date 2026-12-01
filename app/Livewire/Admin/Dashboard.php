@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\CmsUpdateCheckService;
 use App\Services\CmsUpdateQueueService;
 use App\Services\CmsZeroDowntimeUpdater;
+use App\Services\DatabaseMaintenanceService;
 use App\Services\SinovaHealthCheckService;
 use App\Support\CmsVersion;
 use Illuminate\Contracts\View\View;
@@ -285,6 +286,7 @@ class Dashboard extends Component
         CmsUpdateCheckService $updateChecker,
         CmsUpdateQueueService $updateQueue,
         CmsZeroDowntimeUpdater $updater,
+        DatabaseMaintenanceService $dbMaintenance,
     ): View {
         $this->authorizeView();
 
@@ -313,6 +315,9 @@ class Dashboard extends Component
         $updateState = $canManageUpdates ? $updateChecker->getCachedState() : null;
         $updateJob = $canTriggerWebUpdate ? $updateQueue->getJobStatus() : null;
         $hasRollbackCandidate = $canTriggerWebUpdate && $updater->hasRollbackCandidate();
+        $pendingMigrationsCount = $user !== null && $user->hasRole('super_admin')
+            ? (int) ($dbMaintenance->status()['pending_count'] ?? 0)
+            : 0;
 
         $recentActivities = $canViewAudit
             ? Activity::query()
@@ -377,6 +382,7 @@ class Dashboard extends Component
             'categories' => Post::categoryLabels(),
             'totalVisits' => $totalVisits,
             'brokenLinksCount' => $brokenLinksCount,
+            'pendingMigrationsCount' => $pendingMigrationsCount,
             'phpNearEol' => version_compare(PHP_VERSION, '8.4.0', '<'),
         ])->title('Dashboard');
     }

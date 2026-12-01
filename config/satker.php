@@ -12,6 +12,7 @@ return [
 
     'backup' => [
         'async_manual' => (bool) env('BACKUP_QUEUE_MANUAL', false),
+        'weekly_full' => (bool) env('BACKUP_WEEKLY_FULL', false),
     ],
 
     'update' => [

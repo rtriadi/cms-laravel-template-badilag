@@ -66,6 +66,18 @@
         </div>
     @endif
 
+    @if (($pendingMigrationsCount ?? 0) > 0)
+        <div role="alert" class="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <span class="font-semibold">{{ $pendingMigrationsCount }} migrasi database tertunda.</span>
+                Jalankan pembaruan skema database langsung dari Panel Admin (cocok untuk cPanel tanpa Terminal SSH).
+            </div>
+            <a href="{{ route('admin.audit', ['tab' => 'backup']) }}" class="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover">
+                Buka Pemeliharaan DB
+            </a>
+        </div>
+    @endif
+
     @if ($auditMessage)
         <div role="status" class="rounded-xl border border-emerald-200 bg-primary-soft px-4 py-3 text-sm font-medium text-primary">
             {{ $auditMessage }}
