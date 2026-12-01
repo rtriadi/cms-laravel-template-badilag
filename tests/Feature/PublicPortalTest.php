@@ -264,3 +264,48 @@ it('redirects old page slug cleanly with HTTP 301 after slug change', function (
 
     $this->get('/halaman/info/baru')->assertOk()->assertSee('Informasi Awal');
 });
+
+it('renders v7 homepage electronic portals, custom logos, tabbed today panel, and lazy floating cctv widget', function (): void {
+    $satker = seedPublicPortal();
+    $satker->update([
+        'cctv_aco_url' => 'https://cctv.badilag.net/display/satker/soreang',
+        'cctv_aco_label' => 'CCTV PTSP PA Soreang',
+        'portal_logos' => [
+            'sipp' => 'satker/logos/sipp-custom.webp',
+        ],
+        'related_links' => [
+            [
+                'code' => 'MARI',
+                'title' => 'Mahkamah Agung RI',
+                'subtitle' => 'Portal Resmi MARI',
+                'url' => 'https://www.mahkamahagung.go.id',
+                'logo_path' => 'satker/logos/mari-custom.webp',
+            ],
+        ],
+    ]);
+
+    $response = $this->get(route('home'));
+
+    $response->assertOk()
+        ->assertSee('Portal Layanan Elektronik')
+        ->assertSee('Gugatan Mandiri')
+        ->assertSee('Hari Ini di Pengadilan')
+        ->assertSee('data-home-tabs', false)
+        ->assertSee('data-live-clock', false)
+        ->assertSee('satker/logos/sipp-custom.webp')
+        ->assertSee('satker/logos/mari-custom.webp')
+        ->assertSee('data-cctv-widget', false)
+        ->assertSee('CCTV PTSP PA Soreang')
+        ->assertSee('data-cctv-url="https://cctv.badilag.net/display/satker/soreang"', false)
+        ->assertDontSee('src="https://cctv.badilag.net/display/satker/soreang"', false)
+        ->assertDontSee('Pojok kanan bawah browser')
+        ->assertDontSee('Pedoman Pengawasan A-6')
+        ->assertDontSee('Pengumuman Resmi Terbaru');
+
+    // Floating CCTV widget hides cleanly when cctv_aco_url is empty
+    $satker->update(['cctv_aco_url' => null]);
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertDontSee('data-cctv-widget', false);
+});

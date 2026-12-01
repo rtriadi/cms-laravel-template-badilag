@@ -55,7 +55,8 @@ it('renders native SIMTEPA JSON profiles without exposing sensitive personal dat
 
     $this->get('/halaman/profil/pejabat-pegawai')
         ->assertOk()
-        ->assertSee('lg:col-span-12', false)
+        ->assertSee('lg:col-span-8', false)
+        ->assertSee('lg:col-span-4', false)
         ->assertSee('Tampilan Ringkas SIMTEPA (1 aparatur)')
         ->assertSee('Dr. H. Ahmad Hakim, S.H., M.H.')
         ->assertSee('Ketua Pengadilan Agama')
@@ -102,7 +103,8 @@ it('rejects non-SIMTEPA hosts in SimtepaJsonService and renders full-width SIPP 
 
     $this->get('/halaman/layanan-hukum/sipp')
         ->assertOk()
-        ->assertSee('lg:col-span-12', false)
+        ->assertSee('lg:col-span-8', false)
+        ->assertSee('lg:col-span-4', false)
         ->assertSee('Layar Penuh')
         ->assertSee('Adaptif')
         ->assertSee('Muat Ulang Embed')
