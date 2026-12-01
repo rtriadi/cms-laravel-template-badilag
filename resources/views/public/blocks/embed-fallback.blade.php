@@ -7,6 +7,10 @@
     $showFallback = $forceFallback || empty($embedUrl);
     $embedViewMode = (string) ($block['embed_view_mode'] ?? 'native');
     $simtepaProfiles = is_array($block['simtepa_native_profiles'] ?? null) ? $block['simtepa_native_profiles'] : null;
+    $simtepaOrgChart = is_array($block['simtepa_native_org_chart'] ?? null) ? $block['simtepa_native_org_chart'] : null;
+    $sippSchedules = is_array($block['sipp_native_schedules'] ?? null) ? $block['sipp_native_schedules'] : null;
+    $sippStatistics = is_array($block['sipp_native_statistics'] ?? null) ? $block['sipp_native_statistics'] : null;
+    $sippCases = is_array($block['sipp_native_cases'] ?? null) ? $block['sipp_native_cases'] : null;
     $activeJsonUrl = $block['resolved_json_url'] ?? null;
 
     if (! $activeJsonUrl) {
@@ -18,7 +22,12 @@
         }
     }
 
-    $showNativeSimtepa = ! $showFallback && $simtepaProfiles !== null && $embedViewMode !== 'iframe';
+    $showNativeSimtepaOrg = ! $showFallback && $simtepaOrgChart !== null && $embedViewMode !== 'iframe';
+    $showNativeSimtepa = ! $showFallback && ! $showNativeSimtepaOrg && $simtepaProfiles !== null && $embedViewMode !== 'iframe';
+    $showNativeSippSchedules = ! $showFallback && $sippSchedules !== null && $embedViewMode !== 'iframe';
+    $showNativeSippStats = ! $showFallback && $sippStatistics !== null && $embedViewMode !== 'iframe';
+    $showNativeSippCases = ! $showFallback && $sippCases !== null && $embedViewMode !== 'iframe';
+    $hasAnyNativeView = $showNativeSimtepaOrg || $showNativeSimtepa || $showNativeSippSchedules || $showNativeSippStats || $showNativeSippCases;
 @endphp
 
 @if (! empty($block['note']))
@@ -28,10 +37,10 @@
 @if (! $showFallback)
     <div
         data-simtepa-embed-block
-        data-embed-mode="{{ $showNativeSimtepa ? 'native' : 'iframe' }}"
+        data-embed-mode="{{ $hasAnyNativeView ? 'native' : 'iframe' }}"
         class="space-y-4 rounded-xl border border-hairline bg-mist p-3.5 sm:p-5"
     >
-        @if ($embedTabs !== [])
+        @if ($embedTabs !== [] && ! $showNativeSimtepaOrg)
             <div class="border-b border-hairline pb-3.5">
                 <p class="mb-2 text-xs font-bold text-ink">Pilih Kategori Data Pegawai SIMTEPA:</p>
                 <div role="tablist" aria-label="Kategori Profil Pegawai SIMTEPA" class="flex flex-wrap gap-1.5">
@@ -57,7 +66,35 @@
             </div>
         @endif
 
-        @if ($showNativeSimtepa)
+        @if ($showNativeSimtepaOrg)
+            @include('public.blocks.partials.simtepa-org-chart', [
+                'block' => $block,
+                'orgChart' => $simtepaOrgChart,
+                'embedUrl' => $embedUrl,
+            ])
+        @elseif ($showNativeSippSchedules)
+            @include('public.blocks.partials.sipp-jadwal', [
+                'block' => $block,
+                'sippSchedules' => $sippSchedules,
+                'embedUrl' => $embedUrl,
+                'sippPage' => $block['sipp_page'] ?? 1,
+                'sippQuery' => $block['sipp_q'] ?? '',
+            ])
+        @elseif ($showNativeSippStats)
+            @include('public.blocks.partials.sipp-statistik', [
+                'block' => $block,
+                'sippStats' => $sippStatistics,
+                'embedUrl' => $embedUrl,
+            ])
+        @elseif ($showNativeSippCases)
+            @include('public.blocks.partials.sipp-perkara', [
+                'block' => $block,
+                'sippCases' => $sippCases,
+                'embedUrl' => $embedUrl,
+                'sippPage' => $block['sipp_page'] ?? 1,
+                'sippQuery' => $block['sipp_q'] ?? '',
+            ])
+        @elseif ($showNativeSimtepa)
             <!-- Hybrid Mode B: Native SIMTEPA JSON Directory (Dynamic Height, Zero Scrollbar, Mobile-First) -->
             <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -122,7 +159,7 @@
                     <p class="mt-1 text-xs text-ink-muted">Gunakan tombol Tampilan Embed Asli atau Data Cadangan Lokal di atas bila diperlukan.</p>
                 </div>
             @else
-                <div class="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3" data-simtepa-grid>
+                <div class="grid items-stretch gap-4 sm:grid-cols-2" data-simtepa-grid>
                     @foreach ($simtepaProfiles as $person)
                         @php
                             $initials = collect(preg_split('/\s+/', trim((string) preg_replace('/[^A-Za-z\s]/', '', $person['nama_gelar']))) ?: [])
@@ -351,7 +388,7 @@
                     Data struktur organisasi cadangan belum diisi.
                 </p>
             @else
-                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div class="grid gap-4 sm:grid-cols-2">
                     @foreach ($orgOfficials as $person)
                         <div class="rounded-lg border border-hairline bg-white p-4 shadow-2xs">
                             <span class="rounded bg-primary-soft px-2 py-0.5 text-2xs font-semibold uppercase text-primary">

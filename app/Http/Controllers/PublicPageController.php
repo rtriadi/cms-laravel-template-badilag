@@ -11,6 +11,8 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Models\SatkerSetting;
 use App\Services\SimtepaJsonService;
+use App\Services\SipetaViewService;
+use App\Services\SippWebFeedService;
 use App\Support\SafeHtml;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -158,9 +160,46 @@ class PublicPageController extends Controller
                 }
 
                 $embedViewMode = (string) $request->query('embed_mode', 'native');
+                $isNativeMode = ! $forceFallback && $embedViewMode !== 'iframe';
+
                 $simtepaNativeProfiles = null;
-                if (! $forceFallback && $embedViewMode !== 'iframe' && is_string($activeJsonUrl) && $activeJsonUrl !== '') {
-                    $simtepaNativeProfiles = app(SimtepaJsonService::class)->fetchProfiles($activeJsonUrl);
+                $simtepaNativeOrgChart = null;
+                $sippNativeSchedules = null;
+                $sippNativeStatistics = null;
+                $sippNativeCases = null;
+                $sippPage = max(1, min(100, $request->integer('sipp_page', 1)));
+                $sippQuery = mb_substr(trim((string) $request->query('sipp_q', '')), 0, 100);
+
+                if ($isNativeMode) {
+                    if ($sourceKey === 'simtepa_struktur' || ($fallbackMode === 'org_chart' && is_string($activeEmbedUrl) && str_contains($activeEmbedUrl, 'struktur_organisasi'))) {
+                        $simtepaNativeOrgChart = app(SimtepaJsonService::class)->fetchOrganizationChart($activeEmbedUrl, $satker);
+                    }
+
+                    if ($simtepaNativeOrgChart === null && is_string($activeJsonUrl) && $activeJsonUrl !== '') {
+                        $simtepaNativeProfiles = app(SimtepaJsonService::class)->fetchProfiles($activeJsonUrl);
+                    }
+
+                    if ($sourceKey === 'sipp_jadwal') {
+                        $backendPage = $sippQuery !== '' ? 1 : ((int) floor(($sippPage - 1) / 5) + 1);
+                        $rawSchedules = app(SippWebFeedService::class)->fetchSchedules($satker?->sipp_url, $backendPage);
+                        $sippNativeSchedules = is_array($rawSchedules)
+                            ? $this->paginateSippFeed($rawSchedules, $sippPage, 10, 50, $backendPage, $sippQuery, true)
+                            : null;
+                    } elseif ($sourceKey === 'sipp_statistik') {
+                        $sippYear = $request->filled('sipp_tahun') ? $request->integer('sipp_tahun') : null;
+                        $sippMonth = $request->filled('sipp_bulan') ? $request->integer('sipp_bulan') : null;
+                        $sippNativeStatistics = app(SippWebFeedService::class)->fetchStatistics($satker?->sipp_url, $sippYear, $sippMonth);
+                    } elseif ($sourceKey === 'sipp_perkara') {
+                        $backendPage = $sippQuery !== '' ? 1 : ((int) floor(($sippPage - 1) / 5) + 1);
+                        $rawCases = app(SippWebFeedService::class)->fetchCases(
+                            $satker?->sipp_url,
+                            $backendPage,
+                            $sippQuery !== '' ? $sippQuery : null
+                        );
+                        $sippNativeCases = is_array($rawCases)
+                            ? $this->paginateSippFeed($rawCases, $sippPage, 10, 50, $backendPage, $sippQuery, false)
+                            : null;
+                    }
                 }
 
                 $block['resolved_embed_url'] = $activeEmbedUrl;
@@ -168,6 +207,12 @@ class PublicPageController extends Controller
                 $block['resolved_embed_tabs'] = $resolvedSource['tabs'];
                 $block['active_simtepa_tab'] = $activeTabKey !== '' ? $activeTabKey : ($resolvedSource['tabs'][0]['key'] ?? '');
                 $block['simtepa_native_profiles'] = $simtepaNativeProfiles;
+                $block['simtepa_native_org_chart'] = $simtepaNativeOrgChart;
+                $block['sipp_native_schedules'] = $sippNativeSchedules;
+                $block['sipp_native_statistics'] = $sippNativeStatistics;
+                $block['sipp_native_cases'] = $sippNativeCases;
+                $block['sipp_page'] = $sippPage;
+                $block['sipp_q'] = $sippQuery;
                 $block['embed_view_mode'] = $embedViewMode === 'iframe' ? 'iframe' : 'native';
                 $isSippEmbed = str_starts_with($sourceKey, 'sipp')
                     || (is_string($activeEmbedUrl) && str_contains(strtolower((string) parse_url($activeEmbedUrl, PHP_URL_HOST)), 'sipp'));
@@ -189,6 +234,84 @@ class PublicPageController extends Controller
                     ? (string) $satker->{$urlSource}
                     : (string) ($block['default_url'] ?? '');
                 $block['resolved_portal_url'] = SafeHtml::cleanUrl($resolved) ?? '';
+
+                $sipetaService = app(SipetaViewService::class);
+                $sipetaDef = $sipetaService->detectFromUrl($block['resolved_portal_url']);
+                $block['sipeta_native_view'] = null;
+                $block['sipp_native_cases'] = null;
+
+                if ($urlSource === 'sipp_url' && $block['resolved_portal_url'] !== '') {
+                    $sippPage = max(1, min(100, $request->integer('sipp_page', 1)));
+                    $sippQuery = mb_substr(trim((string) $request->query('sipp_q', '')), 0, 100);
+                    $backendPage = $sippQuery !== '' ? 1 : ((int) floor(($sippPage - 1) / 5) + 1);
+                    $block['sipp_page'] = $sippPage;
+                    $block['sipp_q'] = $sippQuery;
+                    $rawCases = app(SippWebFeedService::class)->fetchCases(
+                        $block['resolved_portal_url'],
+                        $backendPage,
+                        $sippQuery !== '' ? $sippQuery : null
+                    );
+                    $block['sipp_native_cases'] = is_array($rawCases)
+                        ? $this->paginateSippFeed($rawCases, $sippPage, 10, 50, $backendPage, $sippQuery, false)
+                        : null;
+                }
+
+                if ($sipetaDef !== null) {
+                    $currentYear = (int) date('Y');
+                    $hasExplicitYear = $request->filled('sipeta_tahun');
+                    $selectedSipetaYear = $hasExplicitYear
+                        ? max(2015, min($currentYear + 1, $request->integer('sipeta_tahun')))
+                        : $currentYear;
+
+                    $selectedSipetaMonth = null;
+                    if ($sipetaDef['filter'] === 'month') {
+                        $reqMonth = trim((string) $request->query('sipeta_bulan', ''));
+                        $validMonths = array_values(SipetaViewService::MONTHS);
+                        $selectedSipetaMonth = in_array($reqMonth, $validMonths, true)
+                            ? $reqMonth
+                            : SipetaViewService::MONTHS[(int) date('n')];
+                    }
+
+                    $selectedSipetaSemester = null;
+                    if ($sipetaDef['filter'] === 'semester') {
+                        $reqSem = strtoupper(trim((string) $request->query('sipeta_semester', '')));
+                        $selectedSipetaSemester = in_array($reqSem, ['I', 'II'], true)
+                            ? $reqSem
+                            : ((int) date('n') <= 6 ? 'I' : 'II');
+                    }
+
+                    $sipetaReport = $sipetaService->fetchReport(
+                        $sipetaDef['base_url'],
+                        $sipetaDef['code'],
+                        $selectedSipetaYear,
+                        $selectedSipetaMonth,
+                        $selectedSipetaSemester
+                    );
+
+                    if (! $hasExplicitYear && $sipetaDef['filter'] === 'year' && is_array($sipetaReport) && $sipetaReport['items'] === []) {
+                        $previousYear = $selectedSipetaYear - 1;
+                        $previousReport = $sipetaService->fetchReport(
+                            $sipetaDef['base_url'],
+                            $sipetaDef['code'],
+                            $previousYear
+                        );
+                        if (is_array($previousReport) && $previousReport['items'] !== []) {
+                            $selectedSipetaYear = $previousYear;
+                            $sipetaReport = $previousReport;
+                        }
+                    }
+
+                    if (is_array($sipetaReport)) {
+                        $block['sipeta_native_view'] = [
+                            'definition' => $sipetaDef,
+                            'year' => $selectedSipetaYear,
+                            'month' => $selectedSipetaMonth,
+                            'semester' => $selectedSipetaSemester,
+                            'available_years' => range($currentYear, max(2018, $currentYear - 6)),
+                            'report' => $sipetaReport,
+                        ];
+                    }
+                }
             }
 
             return $block;
@@ -369,5 +492,83 @@ class PublicPageController extends Controller
         }
 
         return $lastTwo;
+    }
+
+    /**
+     * Slice SIPP feed items into clean 10-per-page UI views across multi-item SIPP pages.
+     *
+     * @param  array<string, mixed>  $feed
+     * @return array<string, mixed>
+     */
+    private function paginateSippFeed(
+        array $feed,
+        int $viewPage,
+        int $perPage,
+        int $backendPageSize,
+        int $backendPage,
+        string $filterQuery = '',
+        bool $applyLocalFilter = false
+    ): array {
+        $items = is_array($feed['items'] ?? null) ? $feed['items'] : [];
+        $rawBatchCount = count($items);
+
+        if ($applyLocalFilter && $filterQuery !== '') {
+            $needle = mb_strtolower($filterQuery);
+            $items = array_values(array_filter(
+                $items,
+                static function (array $item) use ($needle): bool {
+                    $haystack = mb_strtolower(implode(' ', [
+                        (string) ($item['tanggal_sidang'] ?? ''),
+                        (string) ($item['nomor_perkara'] ?? ''),
+                        (string) ($item['ruang_sidang'] ?? ''),
+                        (string) ($item['agenda'] ?? ''),
+                    ]));
+
+                    return str_contains($haystack, $needle);
+                }
+            ));
+        }
+
+        $totalInBatch = count($items);
+        $pagesPerBatch = max(1, (int) floor($backendPageSize / $perPage));
+        $firstUiPageOfBatch = (($backendPage - 1) * $pagesPerBatch) + 1;
+        $localPageIndex = $filterQuery !== '' ? max(0, $viewPage - 1) : max(0, $viewPage - $firstUiPageOfBatch);
+        $totalPagesInBatch = max(1, (int) ceil($totalInBatch / $perPage));
+
+        if ($localPageIndex >= $totalPagesInBatch && $totalInBatch > 0) {
+            $localPageIndex = $totalPagesInBatch - 1;
+            $viewPage = ($filterQuery !== '' ? 1 : $firstUiPageOfBatch) + $localPageIndex;
+        }
+
+        $offset = $localPageIndex * $perPage;
+        $sliced = array_slice($items, $offset, $perPage);
+        $globalBaseOffset = ($filterQuery !== '' ? 0 : (($backendPage - 1) * $backendPageSize)) + $offset;
+        $from = $sliced !== [] ? $globalBaseOffset + 1 : 0;
+        $to = $sliced !== [] ? $globalBaseOffset + count($sliced) : 0;
+
+        $hasMoreInBatch = ($offset + $perPage) < $totalInBatch;
+        $hasPotentialNextBatch = $filterQuery === '' && $rawBatchCount >= $backendPageSize && $backendPage < 20;
+        $hasNext = $hasMoreInBatch || $hasPotentialNextBatch;
+        $hasPrev = $viewPage > 1;
+
+        $startNum = $filterQuery !== '' ? 1 : $firstUiPageOfBatch;
+        $endNum = $startNum + $totalPagesInBatch - 1;
+        $pageNumbers = range($startNum, $endNum);
+
+        return [
+            ...$feed,
+            'items' => $sliced,
+            'pagination' => [
+                'page' => $viewPage,
+                'per_page' => $perPage,
+                'total_in_batch' => $totalInBatch,
+                'has_exact_total' => $backendPage === 1 && ! $hasPotentialNextBatch,
+                'from' => $from,
+                'to' => $to,
+                'has_prev' => $hasPrev,
+                'has_next' => $hasNext,
+                'page_numbers' => $pageNumbers,
+            ],
+        ];
     }
 }

@@ -8,6 +8,7 @@ use App\Models\MenuItem;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\SatkerSetting;
+use App\Services\SippWebFeedService;
 use App\Support\SafeHtml;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -37,7 +38,7 @@ class PublicHomeController extends Controller
                 ->whereDate('tanggal_sidang', '>=', now()->toDateString())
                 ->orderBy('tanggal_sidang')
                 ->orderBy('id')
-                ->limit(4)
+                ->limit(25)
                 ->get();
 
             $hasUpcomingSchedules = $upcomingSchedules->isNotEmpty();
@@ -47,7 +48,7 @@ class PublicHomeController extends Controller
                     ->select(['id', 'tanggal_sidang', 'nomor_perkara', 'ruang_sidang', 'agenda'])
                     ->orderByDesc('tanggal_sidang')
                     ->orderByDesc('id')
-                    ->limit(4)
+                    ->limit(25)
                     ->get();
 
             $cached = [
@@ -228,6 +229,22 @@ class PublicHomeController extends Controller
                 ],
             ];
 
+        $liveSippSchedules = [];
+        $liveSippSchedulesTotal = 0;
+        if ($satker !== null && filled($satker->sipp_url)) {
+            $sippFeed = app(SippWebFeedService::class)->fetchSchedules($satker->sipp_url, 1, 2);
+            if (is_array($sippFeed) && ! empty($sippFeed['items'])) {
+                $liveSippSchedulesTotal = count($sippFeed['items']);
+                $liveSippSchedules = array_map(
+                    fn (array $item): array => [
+                        ...$item,
+                        ...$this->extractScheduleDateBadge((string) ($item['tanggal_sidang'] ?? '')),
+                    ],
+                    array_slice($sippFeed['items'], 0, 50)
+                );
+            }
+        }
+
         return view('public.home', [
             'satker' => $satker,
             'sliders' => $sliders,
@@ -237,9 +254,40 @@ class PublicHomeController extends Controller
             'transparencyPages' => $transparencyPages,
             'servicePages' => $servicePages,
             'todaySchedules' => $todaySchedules,
-            'hasUpcomingSchedules' => (bool) $cached['hasUpcomingSchedules'],
+            'liveSippSchedules' => $liveSippSchedules,
+            'liveSippSchedulesTotal' => $liveSippSchedulesTotal,
+            'hasUpcomingSchedules' => (bool) $cached['hasUpcomingSchedules'] || $liveSippSchedules !== [],
             'shortcuts' => $shortcuts,
             'hasCustomShortcuts' => $customShortcuts->isNotEmpty(),
         ]);
+    }
+
+    /**
+     * Extract a compact day/month display badge from SIPP date text (e.g. "Selasa, 01 Des. 2026" or "2026-12-01").
+     *
+     * @return array{badge_day: string, badge_month: string}
+     */
+    private function extractScheduleDateBadge(string $rawDate): array
+    {
+        if (preg_match('/\b(\d{1,2})\s+([A-Za-z]{3,})\.?\s+\d{4}\b/u', $rawDate, $m) === 1) {
+            return [
+                'badge_day' => str_pad($m[1], 2, '0', STR_PAD_LEFT),
+                'badge_month' => mb_strtoupper(mb_substr($m[2], 0, 3)),
+            ];
+        }
+
+        if (preg_match('/\b(\d{4})-(\d{2})-(\d{2})\b/', $rawDate, $m) === 1) {
+            $monthLabels = ['01' => 'JAN', '02' => 'FEB', '03' => 'MAR', '04' => 'APR', '05' => 'MEI', '06' => 'JUN', '07' => 'JUL', '08' => 'AGU', '09' => 'SEP', '10' => 'OKT', '11' => 'NOV', '12' => 'DES'];
+
+            return [
+                'badge_day' => $m[3],
+                'badge_month' => $monthLabels[$m[2]] ?? $m[2],
+            ];
+        }
+
+        return [
+            'badge_day' => '--',
+            'badge_month' => 'SID',
+        ];
     }
 }

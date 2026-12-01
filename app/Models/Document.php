@@ -19,6 +19,8 @@ use Spatie\Activitylog\Support\LogOptions;
     'status_label',
     'file_path',
     'external_url',
+    'external_source',
+    'external_id',
     'metadata',
     'is_published',
     'created_by',
