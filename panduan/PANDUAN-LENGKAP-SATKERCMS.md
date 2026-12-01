@@ -72,7 +72,7 @@ Sesuai ketentuan Bab III.B.1 Juknis Badilag dan standar WCAG 2.2 AA:
 | **Audit & Backup** | `spatie/laravel-activitylog ^5.1` + `spatie/laravel-backup ^10.4` | Jejak perubahan data dan pencadangan ZIP terenkripsi |
 | **Editor Konten** | TinyMCE 8 GPL (self-hosted, tanpa API key eksternal) | Studio 3-Tab (Editor Visual, Kode HTML, Pratinjau) + unggah WebP/PDF |
 | **Basis Data** | MySQL 8.0+ / MariaDB 10.6+ (atau SQLite untuk uji lokal) | Penyimpanan data CMS dan cache |
-| **Pengujian Otomatis** | Pest `^4.7` (`158` pengujian otomatis) | Verifikasi otomatis kepatuhan, keamanan, performa, dan alur bisnis |
+| **Pengujian Otomatis** | Pest `^4.7` (`165` pengujian otomatis) | Verifikasi otomatis kepatuhan, keamanan, performa, dan alur bisnis |
 
 ---
 
@@ -171,8 +171,15 @@ Pastikan direktori `vendor/` dan `public/build/` sudah terbentuk sebelum diarsip
 5. Pasang Cron Job di cPanel (frekuensi setiap menit `* * * * *`) untuk Laravel Scheduler:
 
    ```cron
-   * * * * * cd /home/<user>/satkercms_core && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1
+   * * * * * cd /home/<user>/satkercms_core && /usr/local/bin/ea-php85 artisan schedule:run >> /dev/null 2>&1
    ```
+   *(Ganti `/usr/local/bin/ea-php85` dengan path PHP CLI 8.4/8.5 di penyedia hosting Anda apabila perintah `php` bawaan masih merujuk ke versi lama.)*
+
+#### Memperbarui Database di cPanel Tanpa Terminal / SSH
+Bila Anda mengunggah berkas pembaruan SatkerCMS secara manual melalui **File Manager cPanel** (tanpa menimpa `.env` dan folder `storage/`):
+1. Login sebagai `super_admin`, lalu buka langsung **`/panel-admin/audit?tab=backup`**.
+2. Pada panel **Pemeliharaan Database & Cache (cPanel Tanpa Terminal)**, periksa daftar migrasi tertunda lalu klik **Jalankan Migrasi Tertunda** (mengeksekusi `migrate --force` langsung di dalam proses PHP tanpa SSH, Cron, maupun `proc_open`) dan klik **Segarkan Cache Aplikasi**.
+3. Alternatif lain bila diperlukan adalah memasang 1 Cron Job sementara (`ea-php85 artisan cms:update --local-only --no-interaction >> storage/logs/migrate-cron.log 2>&1`) lalu langsung menghapusnya setelah log berstatus `DONE`.
 
 ### 2.4 Instalasi di VPS / Server Mandiri (Ubuntu + Nginx + PHP 8.5-FPM)
 
@@ -287,6 +294,8 @@ Untuk memenuhi Kriteria `3.a.1` Keamanan Website SINOVA, akses panel admin mener
 - **Penyembunyian Versi di HTTP Header:** Header `X-Powered-By` dan `Server` disembunyikan pada level server/aplikasi, sementara informasi versi PHP dan CMS ditampilkan secara transparan hanya di halaman **`/status-sistem`**.
 - **Sanitasi HTML & Validasi Unggahan (`SafeHtml`, `DOMParser`, `SafeUpload`):** Seluruh masukan konten HTML dari editor disanitasi terhadap celah XSS (termasuk pratinjau inert berbasis `DOMParser`), gambar dikonversi ulang ke WebP (menolak GIF mentah), dan dokumen PDF diperiksa header magic-byte `%PDF-` serta diblokir bila mengandung skrip aktif (`/JavaScript`, `/JS`, `/Launch`, `/RichMedia`).
 - **Rate Limiting:** Pembatasan percobaan login dan pengiriman komentar publik guna mencegah serangan *brute force* dan spam.
+- **Profil & Ganti Kata Sandi Mandiri (`/panel-admin/profil`):** Seluruh pengelola dapat memperbarui nama tampilan, mengganti kata sandi secara mandiri (otomatis mengeluarkan seluruh sesi perangkat lain melalui `InvalidateUserSessions`), dan memantau sesi perangkat aktif.
+- **Tempat Sampah (`SoftDeletes`), Revisi Konten & Pustaka Media (`/panel-admin/media`):** Penghapusan Halaman, Publikasi, dan Dokumen PDF masuk ke Tempat Sampah (retensi 30 hari, otomatis dibersihkan via `cms:prune-trash`) sehingga aman dari salah hapus; pembaruan Halaman dan Publikasi otomatis menyimpan hingga 10 versi revisi yang dapat dipulihkan 1-klik; jadwal tayang masa depan (`published_at`) + pratinjau draf (`?preview=1`) tersedia di editor; serta Pustaka Media mengelola berkas publik dan pembersihan berkas yatim (`cms:cleanup-media`).
 
 ---
 
@@ -423,7 +432,7 @@ Pengunjung portal dapat menyampaikan pertanyaan atau tanggapan pada halaman deta
 Modul terpusat untuk mengelola dokumen transparansi dan laporan berkala (batas ukuran unggahan hingga **10 MB per berkas PDF**):
 
 - **Kategori Koleksi Standar:** Laporan Tahunan, Renstra, RKT, Renaksi, Perjanjian Kinerja (PK), IKU, LKjIP, DIPA, LRA, CALK, LHKPN, Pengadaan Barang & Jasa (PBJ), Laporan Biaya Perkara, Pengembalian Sisa Panjar, Panggilan Ghaib, SK Radius & Biaya Perkara, Laporan Akses Informasi PPID, Rekapitulasi Pengaduan, Hukuman Disiplin, dan 7 SOP PPID.
-- Setiap dokumen mencatat **Tahun Anggaran**, **Judul Dokumen**, **Nomor/Keterangan**, **Kategori Koleksi**, dan **Berkas PDF**.
+- Setiap dokumen mencatat **Tahun Anggaran**, **Judul Dokumen**, **Nomor/Keterangan**, **Kategori Koleksi**, dan **Berkas PDF** (dilengkapi tombol **Lihat PDF** berotorisasi di daftar admin, termasuk pratinjau berkas draf yang tersimpan aman di disk privat).
 - Dokumen yang diunggah otomatis tampil berurutan (terbaru di atas) pada seluruh halaman yang memakai blok `document_list` dengan kategori koleksi yang sesuai.
 
 ### 6.6 Manajemen Menu Navigasi (`/panel-admin/menu`)
@@ -580,7 +589,8 @@ Halaman **`/panel-admin/audit`** merangkum empat instrumen tata kelola penting:
 1. **Log Aktivitas (`spatie/laravel-activitylog`):** Mencatat setiap pembuatan, perubahan, dan penghapusan pada Halaman, Publikasi, Dokumen, Menu, Slider, Pengaturan Satker, dan Pengguna lengkap dengan stempel waktu dan pelaku.
 2. **Pemindai Tautan Rusak (Broken Link Audit):** Memindai seluruh tautan menu navigasi dan kriteria SINOVA serta menampilkan status HTTP masing-masing untuk menjaga nilai sempurna Kriteria `3.c.1`. Setiap pemeriksaan mengganti catatan pemeriksaan sebelumnya agar hasil tidak menumpuk duplikat, dilengkapi ringkasan jumlah tautan bermasalah/sehat serta filter `Bermasalah Saja`.
 3. **Manajemen Redirect 301:** Menampilkan daftar pengalihan permanen (`301`) yang terbuat otomatis saat slug berubah maupun aturan pengalihan URL lama agar tautan yang sudah terindeks Google atau terdaftar di SINOVA tidak pernah menghasilkan `404 Not Found`. Pengelola juga dapat menambah aturan Redirect 301 manual.
-4. **Backup Terenkripsi (`spatie/laravel-backup`):** Menjalankan pencadangan database dan berkas penting menjadi arsip `.zip` terenkripsi kata sandi (`BACKUP_ARCHIVE_PASSWORD` di `.env`) serta menyediakan daftar unduhan arsip cadangan. SatkerCMS mendeteksi lokasi binary `mysqldump` secara otomatis (termasuk instalasi Laragon/XAMPP/Linux standar), dan mendukung penentuan manual lewat `MYSQL_DUMP_BINARY_PATH` di `.env` jika diperlukan.
+4. **Pemeliharaan Database & Cache (Tanpa Terminal / cPanel):** Khusus `super_admin`, tab **Lingkungan & Backup** mendeteksi migrasi database tertunda secara otomatis (sekaligus menampilkan banner peringatan di Dashboard), menyediakan tombol **Jalankan Migrasi Tertunda** (`migrate --force` langsung dari PHP tanpa Terminal SSH maupun `proc_open`), serta tombol **Segarkan Cache Aplikasi** (`optimize:clear` + reset OPcache).
+5. **Backup Terenkripsi & Kontrol Ruang Arsip (`spatie/laravel-backup`):** Backup otomatis harian pukul `02:00` berjalan dalam mode database saja (`--only-db`, ukuran ringkas ~1-5 MB agar aman di shared hosting; backup penuh mingguan opsional via `BACKUP_WEEKLY_FULL=true`) dengan pembersihan otomatis pukul `03:00` (batas default `BACKUP_MAX_STORAGE_MB=500`). Pada daftar arsip tersedia indikator total ruang penyimpanan, tombol **Unduh**, tombol **Hapus** per arsip, serta tombol **Bersihkan Arsip Lama** untuk menghapus seluruh arsip lama sambil mempertahankan 1 arsip terbaru. SatkerCMS juga mendeteksi lokasi binary `mysqldump` secara otomatis dan mendukung penentuan manual lewat `MYSQL_DUMP_BINARY_PATH` di `.env`.
 
 ### 9.2 Kesiapan Instalasi Baru (*Fresh Installation*)
 
@@ -605,8 +615,8 @@ Repositori SatkerCMS disiapkan bersih untuk **instalasi baru (*fresh installatio
 | `php artisan cms:rollback` | Mengembalikan aplikasi ke rilis sebelumnya di folder `releases/` (atau snapshot cadangan lokal `prev-*`) secara cepat apabila ditemukan kendala pasca-pembaruan. |
 | `php artisan cms:process-update-queue` | Memproses antrean tiket pembaruan/rollback bertanda tangan HMAC dari tombol 1-klik Dashboard Admin (`everyMinute`), atau pembaruan otomatis pukul `02:30` bila `CMS_UPDATE_AUTO=true` (`--auto`). |
 | `php artisan satker:optimize-media` | Mengonversi dan mengecilkan seluruh gambar eksisting (slider, logo, foto gedung, gambar berita) ke WebP terkompresi. |
-| `php artisan backup:run` | Menjalankan pencadangan penuh database dan berkas ke arsip ZIP terenkripsi. Backup juga dapat dijalankan dan diunduh langsung dari tab **Backup & Pembaruan Sistem** di `/panel-admin/audit`. |
-| `php artisan schedule:list` | Menampilkan jadwal pemeliharaan otomatis: backup harian pukul 02:00, auto-update opsional pukul 02:30 (`CMS_UPDATE_AUTO=true`), pembersihan arsip lama pukul 03:00, pemangkasan log aktivitas setiap Senin pukul 03:30, pengecekan rilis GitHub pukul 04:00 & 16:00, serta pemroses antrean update 1-klik setiap menit (dijalankan cron `schedule:run`). |
+| `php artisan backup:run --only-db` | Menjalankan pencadangan database ringkas ke arsip ZIP terenkripsi (tanpa `--only-db` untuk backup penuh). Arsip dapat dibuat, diunduh, maupun dihapus langsung dari tab **Lingkungan & Backup** di `/panel-admin/audit`. |
+| `php artisan schedule:list` | Menampilkan jadwal pemeliharaan otomatis: backup database harian pukul 02:00 (`--only-db`), backup penuh mingguan opsional bila `BACKUP_WEEKLY_FULL=true`, auto-update opsional pukul 02:30 (`CMS_UPDATE_AUTO=true`), pembersihan arsip lama pukul 03:00 (batas default `500 MB`), pemangkasan Tempat Sampah pukul 03:15, pemangkasan log aktivitas setiap Senin pukul 03:30, pengecekan rilis GitHub pukul 04:00 & 16:00, serta pemroses antrean update 1-klik setiap menit (dijalankan cron `schedule:run`). |
 | `php artisan optimize` | Membangun ulang cache konfigurasi, rute, dan tampilan Blade untuk performa produksi maksimal. |
 | `php artisan optimize:clear` | Membersihkan seluruh cache Laravel apabila terjadi kendala tampilan atau perubahan `.env`. |
 | `php artisan test` | Menjalankan seluruh rangkaian pengujian otomatis Pest guna memastikan integritas aplikasi setelah pembaruan. |

@@ -40,7 +40,7 @@
 | **Dasar Regulasi** | SK Dirjen Badilag No. 2722/DJA/SK.TI1/X/2026 (SINOVA 40 kriteria), SK KMA No. 2-144/KMA/SK/VIII/2022 (PPID), dan Pedoman Pengawasan PTA/Bawas |
 | **Target Instansi** | Pengadilan Agama (`PA`), Pengadilan Tinggi Agama (`PTA`), Mahkamah Syar'iyah (`MS`), dan Mahkamah Syar'iyah Aceh (`MS_ACEH`) |
 | **Identitas Warna** | Hijau Utama `#056e4f`, Obsidian `#063b2b`, & Aksen Emas `#ff9900` (teks gelap demi kontras WCAG 2.2 AA) |
-| **Stack Utama** | PHP 8.5 (minimal 8.3, disarankan 8.4/8.5 non-EOL), Laravel 13, Livewire 4, Flux UI Free, Tailwind CSS v4, TinyMCE 8 GPL (self-hosted), Laravel Fortify (wajib 2FA TOTP), Pest 4 (`158` pengujian otomatis) |
+| **Stack Utama** | PHP 8.5 (minimal 8.3, disarankan 8.4/8.5 non-EOL), Laravel 13, Livewire 4, Flux UI Free, Tailwind CSS v4, TinyMCE 8 GPL (self-hosted), Laravel Fortify (wajib 2FA TOTP), Pest 4 (`165` pengujian otomatis) |
 
 ---
 
@@ -54,18 +54,18 @@
   - **Panggung Lebar Penuh & Mode Layar Penuh:** Halaman yang memuat blok integrasi otomatis melebar 12 kolom (`max-w-7xl`) dengan tinggi adaptif viewport (`Adaptif` / `Lega` / `Ekstra`), tombol **Layar Penuh (`Esc` untuk menutup)**, dan auto-height bila same-origin.
   - **SIPP:** Otomatis memetakan jadwal sidang (`/list_jadwal_sidang`), daftar perkara (`/`), dan statistik perkara (`/statistik_perkara`).
   - **SIMTEPA:** Mendukung **Render Native JSON SIMTEPA** (kartu aparatur responsif dengan pencarian cepat, foto resmi, riwayat pendidikan/pekerjaan, bebas scrollbar ganda, dan tanpa ekspos data pribadi seperti NIP/tanggal lahir) beserta tombol pindah ke **Tampilan Embed Asli**, **Bagan Struktur Organisasi Langsung** (`/share/struktur_organisasi/{token}`), **Profil Pegawai 7 Tab**, **Struktur Pejabat 6 Tab**, dan mode cadangan lokal.
-- **Aksesibilitas WCAG 2.2 AA:** Widget aksesibilitas bawaan (pembaca suara TTS Bahasa Indonesia `id-ID`, kontras tinggi, perbesar teks hingga 200%, skala abu-abu, garis bawah tautan, navigasi keyboard).
+- **Aksesibilitas WCAG 2.2 AA & Ramah Cetak:** Widget aksesibilitas bawaan (pembaca suara TTS Bahasa Indonesia `id-ID`, kontras tinggi, perbesar teks hingga 200%, skala abu-abu, garis bawah tautan, navigasi keyboard) serta stylesheet cetak bersih (`@media print`) untuk Jadwal Sidang, Berita, Pengumuman, dan Dokumen.
 - **SEO Publik Siap Indeks Google & WhatsApp:** Canonical URL, Open Graph (`og:*`), Twitter Card, Favicon dinamis, Structured Data JSON-LD (`Courthouse` + `GovernmentOrganization`, `WebSite` + `SearchAction`, `BreadcrumbList`, `NewsArticle`), `/sitemap.xml` sesuai tingkat peradilan, `/robots.txt` dinamis, dan Redirect 301 otomatis saat slug halaman diubah.
 - **Optimasi Kecepatan:** Bundel CSS & JS publik ramping terpisah (bebas chunk berat 3D/GSAP), konversi gambar upload otomatis ke **WebP** via PHP GD, indeks `FULLTEXT` MySQL/MariaDB untuk `/cari`, deduplikasi DOM menu navigasi mobile, caching menu, beranda, redirect per-path, daftar halaman serumpun, dan sidebar publikasi otomatis.
 
 ### Panel Admin CMS (`/panel-admin` · Admin v4 Clean Civic Workspace)
 - **Ruang Kerja Responsif 3 Rentang Layar & Dashboard Prioritas Tugas:** Sidebar Obsidian (`#022c20`) berpita emas 3px dengan 5 kelompok menu bahasa sehari-hari, seluruh dropdown backend memakai **Searchable Combobox Select** (`<x-admin.select>`) yang mudah dicari dan ramah layar sentuh, serta menyesuaikan otomatis di Desktop (`264px` / ciutkan ke rail `68px`), Tablet (`68px` icon rail), dan Mobile (laci geser dengan tombol berlabel `Menu`, target sentuh `>= 44px`, serta kartu bertumpuk bebas scroll horizontal). Dashboard langsung menampilkan daftar **Perlu tindakan Anda**, kesiapan 3 aspek SINOVA, 4 pintasan **Mulai cepat**, dan **Draf Cepat Publikasi**.
-- **Studio Konten 2-Mode & 7 Blok Page Builder:** Pemisahan tampilan *Direktori* dan *Studio Editor* untuk Halaman Website (blok Teks Kaya, Daftar Dokumen PDF, Daftar Publikasi, Embed SIPP/SIMTEPA + Cadangan, Portal Eksternal, Peta Yurisdiksi, dan Alamat & Foto Gedung), Publikasi (termasuk **tanggal kedaluwarsa tayang** otomatis dan aksi massal kontekstual), Moderasi Komentar, Arsip Dokumen PDF, Slider Beranda, Menu Navigasi 3 tingkat, serta Data Cadangan Kepaniteraan/Pegawai.
+- **Studio Konten 2-Mode, Tempat Sampah, Revisi & Pustaka Media:** Pemisahan tampilan *Direktori* dan *Studio Editor* untuk Halaman Website (7 blok Page Builder), Publikasi (termasuk **jadwal tayang masa depan**, **tanggal kedaluwarsa tayang** otomatis, **pratinjau draf** pada tema publik, dan aksi massal kontekstual), **Tempat Sampah (`SoftDeletes`)** dengan pemulihan 1-klik + pembersihan otomatis 30 hari (`cms:prune-trash`), **Riwayat Revisi Konten** (10 versi terakhir per halaman/publikasi), **Pustaka Media (`/panel-admin/media`)** dengan pembersih berkas yatim (`cms:cleanup-media`), Moderasi Komentar, Arsip Dokumen PDF (termasuk tombol **Lihat PDF** berotorisasi untuk draf privat), Slider Beranda, Menu Navigasi 3 tingkat, serta Data Cadangan Kepaniteraan/Pegawai.
 - **3-Tab Studio TinyMCE 8 Self-Hosted (`Editor` | `Code` | `Preview`):** Mendukung penyuntingan visual, kode HTML langsung, pratinjau instan, tabel, serta unggah gambar (otomatis WebP) dan dokumen PDF.
 - **Pengaturan Satker 6 Seksi:** Identitas & Logo/Gedung, Alamat & Kontak, Integrasi SIPP & SIMTEPA (termasuk URL Bagan Struktur Organisasi), Pengawasan & Beranda (PTA, Indeks SKM/SPAK/SPKP, Video), Tautan Instansi Dinamis (maks. 20) / Sosial Media Resmi / Access CCTV Online (ACO), dan Ubah Tingkat Peradilan dengan konfirmasi ganda Super Admin.
-- **Hub Link SINOVA 2026 & Audit Sistem:** Pemetaan resmi **18 grup & 40 kriteria SINOVA** (`1.a.1.a` s.d. `3.c.1`: 35 URL + 5 non-URL), ekspor CSV siap lapor, manajemen/impor JSON kriteria juknis masa depan (`/panel-admin/kriteria`), audit tautan rusak (*broken link*), daftar Redirect 301, backup ZIP terenkripsi (`spatie/laravel-backup`) dengan tombol **Jalankan Backup Database** dan **Unduh** arsip di panel, serta log aktivitas (`spatie/laravel-activitylog`).
+- **Hub Link SINOVA 2026, Pemeliharaan DB Web, & Audit Sistem:** Pemetaan resmi **18 grup & 40 kriteria SINOVA** (`1.a.1.a` s.d. `3.c.1`: 35 URL + 5 non-URL), ekspor CSV siap lapor, manajemen/impor JSON kriteria juknis masa depan (`/panel-admin/kriteria`), audit tautan rusak (*broken link*), daftar Redirect 301, panel **Pemeliharaan Database & Cache (cPanel Tanpa Terminal)** khusus `super_admin` (deteksi migrasi tertunda + jalankan `migrate --force` & `optimize:clear` langsung dari browser), backup ZIP terenkripsi (`spatie/laravel-backup`) mode database harian ringkas (`--only-db`, batas default `500 MB`) lengkap dengan indikator total ukuran, tombol **Jalankan Backup Database**, **Unduh**, **Hapus** per arsip, **Bersihkan Arsip Lama** (menyisakan 1 terbaru), serta log aktivitas (`spatie/laravel-activitylog`).
 - **Deteksi Pembaruan GitHub & Zero-Downtime Updater:** Pengecekan rilis baru otomatis ke GitHub Releases dua kali sehari (`cms:check-update`), banner notifikasi versi baru di Dashboard Admin khusus `super_admin` dan `admin_konten`, pemicu pembaruan & *rollback* 1-klik khusus `super_admin` melalui antrean tiket bertanda tangan `APP_KEY` yang dieksekusi oleh cron permanen `schedule:run` (`CMS_UPDATE_WEB_TRIGGER=true`, plus opsi auto-update dini hari `CMS_UPDATE_AUTO=true` pukul 02:30), serta pembaruan terminal satu perintah `php artisan cms:update` berarsitektur *zero-downtime* (mendukung pertukaran symlink atomik `releases/current` di VPS maupun *staged swap* di Shared Hosting tanpa butuh Node.js/Composer/Git di peladen, lengkap dengan verifikasi `SHA-256`, backup database otomatis, reset OPcache web bertanda tangan, dan `php artisan cms:rollback`).
-- **Keamanan Berlapis:** Login admin dengan CAPTCHA lokal (gambar SVG & tantangan teks aritmetika ramah screen-reader) + wajib **2FA TOTP** (Google Authenticator/Authy), reset 2FA akun lain oleh **Super Admin** langsung dari menu Pengguna & Peran, 6 peran RBAC standar (`super_admin`, `admin_konten`, `operator_kepaniteraan`, `operator_kesekretariatan`, `operator_ppid_humas`, `penilai_internal`), validasi magic-byte `%PDF-` & blokir skrip aktif PDF saat unggah, sanitasi HTML (`SafeHtml` + `DOMParser` pada pratinjau editor), serta **CSP ketat berbasis nonce** di halaman publik & `frame-src` dinamis (`SecurityHeadersMiddleware`).
+- **Keamanan Berlapis & Kemandirian Akun:** Login admin dengan CAPTCHA lokal (gambar SVG & tantangan teks aritmetika ramah screen-reader) + wajib **2FA TOTP** (Google Authenticator/Authy), halaman **Profil & Ganti Kata Sandi Mandiri (`/panel-admin/profil`)** dengan pencabutan sesi perangkat lain otomatis, reset 2FA akun lain oleh **Super Admin** langsung dari menu Pengguna & Peran, 6 peran RBAC standar (`super_admin`, `admin_konten`, `operator_kepaniteraan`, `operator_kesekretariatan`, `operator_ppid_humas`, `penilai_internal`), validasi magic-byte `%PDF-` & blokir skrip aktif PDF saat unggah, sanitasi HTML (`SafeHtml` + `DOMParser` pada pratinjau editor), serta **CSP ketat berbasis nonce** di halaman publik & `frame-src` dinamis (`SecurityHeadersMiddleware`).
 
 ---
 
@@ -236,8 +236,11 @@ php artisan optimize
 *(Untuk **Opsi B**, jika `storage:link` membuat link di folder lama `satkercms_core/public`, buat symlink langsung ke `public_html` dengan perintah: `ln -s /home/<user>/satkercms_core/storage/app/public /home/<user>/public_html/storage`.)*
 
 #### Jika Shared Hosting TIDAK Memiliki Terminal / SSH:
-1. **Migrasi Database:** Di komputer lokal, jalankan `php artisan migrate:fresh` pada database kosong, lalu ekspor SQL dari phpMyAdmin / `mysqldump` dan impor file `.sql` tersebut melalui **phpMyAdmin** di cPanel.
-2. **Symlink Storage:** Masuk ke menu **Cron Jobs** di cPanel, jalankan perintah sekali saja (lalu hapus cron setelah symlink terbentuk):
+1. **Instalasi Awal Database:** Di komputer lokal, jalankan `php artisan migrate:fresh` pada database kosong, lalu ekspor SQL dari phpMyAdmin / `mysqldump` dan impor file `.sql` tersebut melalui **phpMyAdmin** di cPanel.
+2. **Update Database Pasca-Upload Versi Baru (Tanpa Terminal / Tanpa `proc_open`):**
+   - **Cara Paling Mudah (Bawaan Panel Admin):** Setelah mengunggah berkas versi baru lewat File Manager cPanel (tanpa menimpa `.env` dan `storage/`), login sebagai `super_admin` lalu buka **`/panel-admin/audit?tab=backup`**. Pada kartu **Pemeliharaan Database & Cache (cPanel Tanpa Terminal)**, klik **Jalankan Migrasi Tertunda** dan **Segarkan Cache Aplikasi**.
+   - **Alternatif Cron Job Sekali Jalan:** Buat cron sementara di menu **Cron Jobs** cPanel dengan binary PHP 8.4/8.5 eksplisit (mis. `/usr/local/bin/ea-php85 artisan cms:update --local-only --no-interaction >> storage/logs/migrate-cron.log 2>&1`), cek log hasilnya, lalu hapus cron sementara tersebut.
+3. **Symlink Storage:** Masuk ke menu **Cron Jobs** di cPanel, jalankan perintah sekali saja (lalu hapus cron setelah symlink terbentuk):
    - Untuk Opsi A:
      ```bash
      ln -s /home/<user>/satkercms/storage/app/public /home/<user>/satkercms/public/storage
@@ -555,12 +558,12 @@ php artisan cms:rollback
 # Konversi & perkecil seluruh gambar eksisting (slider, logo, gedung, berita) ke WebP
 php artisan satker:optimize-media
 
-# Jalankan backup database & berkas terenkripsi (spatie/laravel-backup)
-php artisan backup:run
+# Jalankan backup database ringkas terenkripsi (spatie/laravel-backup; tambahkan tanpa --only-db untuk backup penuh)
+php artisan backup:run --only-db
 
-# Tampilkan jadwal pemeliharaan otomatis (backup harian 02:00, auto-update opsional 02:30,
-# pembersihan arsip 03:00, pemangkasan log aktivitas mingguan, cek update GitHub 2x sehari,
-# & pemroses antrean 1-klik tiap menit) yang dijalankan cron `schedule:run`
+# Tampilkan jadwal pemeliharaan otomatis (backup DB harian 02:00, backup penuh mingguan opsional bila BACKUP_WEEKLY_FULL=true,
+# auto-update opsional 02:30, pembersihan arsip 03:00 dengan batas default BACKUP_MAX_STORAGE_MB=500, pemangkasan sampah 03:15,
+# pemangkasan log aktivitas mingguan, cek update GitHub 2x sehari, & pemroses antrean 1-klik tiap menit) yang dijalankan cron `schedule:run`
 php artisan schedule:list
 
 # Memproses antrean pembaruan 1-klik dari Dashboard Admin (dijalankan otomatis oleh cron)
