@@ -173,12 +173,16 @@ it('caches per-path redirect hits and misses without populating full table map a
     expect(Redirect::findForPath('/halaman/tidak-ada'))->toBeNull();
     expect(Cache::has(Redirect::CACHE_KEY))->toBeFalse();
 
-    // Second lookup for both hit and miss should execute zero SQL queries
+    // Second lookup for both hit and miss should execute zero non-cache SQL queries
     DB::flushQueryLog();
     DB::enableQueryLog();
     expect(Redirect::findForPath('/halaman/lama-cache')['to_path'] ?? null)->toBe('/publikasi');
     expect(Redirect::findForPath('/halaman/tidak-ada'))->toBeNull();
-    $queries = DB::getQueryLog();
+    $cacheTable = preg_quote((string) config('cache.stores.database.table', 'cache'), '/');
+    $queries = collect(DB::getQueryLog())
+        ->pluck('query')
+        ->reject(fn (string $sql): bool => config('cache.default') === 'database'
+            && (bool) preg_match('/^select\b.*\bfrom\s+["`]?'.$cacheTable.'["`]?\b/i', $sql));
     DB::disableQueryLog();
 
     expect($queries)->toHaveCount(0);
