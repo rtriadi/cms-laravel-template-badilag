@@ -343,14 +343,18 @@ Menu **`/panel-admin/pengaturan`** merupakan pusat konfigurasi identitas dan int
 
 1. **URL SIPP Satuan Kerja (`sipp_url`):**
    - Cukup masukkan URL dasar SIPP satker, contoh: `https://sipp.pa-gorontalo.go.id/`.
-   - SatkerCMS secara otomatis memetakan tiga tampilan layanan pada blok halaman:
-     - Daftar / Penelusuran Perkara (`/`)
-     - Agenda / Jadwal Persidangan Harian (`/list_jadwal_sidang`)
-     - Statistik Perkara Bulanan (`/statistik_perkara`)
+   - SatkerCMS secara otomatis mengolah data langsung (*native realtime* dengan cache + cadangan *stale* 24 jam, bukan sekadar iframe mentah) pada tata letak 2 kolom yang konsisten:
+     - Daftar / Penelusuran Perkara (`/list_perkara`) lengkap dengan pencarian server-side dan tombol detil
+     - Agenda / Jadwal Persidangan Harian (`/list_jadwal_sidang`) yang juga tampil *live* di tab **Hari Ini di Pengadilan** pada beranda
+     - Statistik Perkara Bulanan (`/statistik_perkara`) lengkap dengan filter Bulan/Tahun, 4 kartu KPI, grafik batang proporsional klasifikasi, dan tabel rincian
 2. **Integrasi SIMTEPA (`simtepa_pegawai_url` dan `simtepa_struktur_url`):**
-   - **Token / URL Profil Pegawai (`simtepa_pegawai_url`):** Cukup tempelkan URL share SIMTEPA atau **token 32 karakter hex** milik satuan kerja. Sistem otomatis membentuk tampilan **7 Tab Kategori Profil** (Ketua, Wakil Ketua, Hakim, Kepaniteraan, Kesekretariatan, Fungsional, dan Pelaksana) pada halaman Profil Pejabat & Pegawai (`1.b.3.a`), tanpa menampilkan data pribadi (NIP/tanggal lahir).
-   - **URL Bagan Struktur Organisasi (`simtepa_struktur_url`):** Tempelkan tautan langsung bagan struktur organisasi SIMTEPA, misalnya `https://simtepa.mahkamahagung.go.id/share/struktur_organisasi/{token}`. Pada halaman Struktur Organisasi (`1.b.p.c`), pilih sumber blok **`SIMTEPA Bagan Struktur Organisasi Langsung`** agar diagram struktur resmi langsung tampil interaktif. Selain itu tersedia pula opsi **`SIMTEPA Struktur Pejabat (6 Tab)`** maupun mode **Cadangan Lokal** apabila SIMTEPA sedang dalam pemeliharaan.
-3. **e-Court MARI (`ecourt_url`), Direktori Putusan (`direktori_putusan_url`), dan SIWAS MARI (`siwas_url`):**
+   - **Token / URL Profil Pegawai (`simtepa_pegawai_url`):** Cukup tempelkan URL share SIMTEPA atau **token 32 karakter hex** milik satuan kerja. Sistem otomatis mengolah data JSON resmi SIMTEPA menjadi kartu aparatur **7 Tab Kategori Profil** (Ketua, Wakil Ketua, Hakim, Kepaniteraan, Kesekretariatan, Fungsional, dan Pelaksana) pada halaman Profil Pejabat & Pegawai (`1.b.3.a`), tanpa menampilkan data pribadi (NIP/tanggal lahir).
+   - **URL Bagan Struktur Organisasi (`simtepa_struktur_url`):** Tempelkan tautan langsung bagan struktur organisasi SIMTEPA (`https://simtepa.mahkamahagung.go.id/share/struktur_organisasi/{token}`). SatkerCMS mengolah pohon struktur Perma 7/2015 tersebut menjadi **Bagan Struktur Organisasi Native** responsif (Ketua -> Wakil Ketua & Majelis Hakim -> 2 pilar Kepaniteraan & Kesekretariatan lengkap dengan mode Layar Penuh) di dalam tata letak 2 kolom, dilengkapi mode **Cadangan Lokal** bila SIMTEPA sedang dalam pemeliharaan.
+3. **Integrasi SIPETA (`sipeta_base_url`):**
+   - Masukkan URL dasar portal SIPETA satuan kerja (contoh: `https://sipeta.pa-gorontalo.go.id`).
+   - Klik **Sinkronkan Dokumen SIPETA** (atau biarkan cron harian `php artisan cms:sync-sipeta` berjalan pukul 03:45) untuk mengambil 14 kategori laporan aktif (`/home/cariData`: LHKPN, CALK, DIPA, Neraca, RKAK-L, Tahunan, LRA, BMN, PPID, LHKASN, PNBP, Biaya Perkara, Keuangan, LKjIP) ke tabel Dokumen lokal secara idempoten tanpa menyentuh unggahan manual admin.
+   - Setiap blok `external_portal` yang mengarah ke `https://sipeta.*/informasi/{1..14}` juga otomatis menampilkan daftar dokumen interaktif berfilter Tahun/Bulan/Semester langsung di halaman.
+4. **e-Court MARI (`ecourt_url`), Direktori Putusan (`direktori_putusan_url`), dan SIWAS MARI (`siwas_url`):**
    - Isi tautan resmi satuan kerja masing-masing. Tautan ini otomatis terhubung ke tombol akses cepat header, kartu layanan beranda, dan blok Portal Eksternal pada halaman terkait.
 
 ### 5.4 Seksi 4: Pengawasan dan Indikator Halaman Depan
@@ -372,9 +376,10 @@ Bagian ini disiapkan khusus untuk memenuhi instrumen **Pedoman Pengawasan Bagian
   - Setiap entri memiliki kolom: **Kode Singkat** (contoh `MA`, `BADILAG`, `PTA`), **Judul Instansi**, **Subjudul / Keterangan**, dan **URL Resmi**.
 - **Sosial Media Resmi Satuan Kerja:**
   - Isi URL resmi **Facebook**, **Instagram**, **TikTok**, **YouTube**, dan **X (Twitter)**. Hanya platform yang URL-nya diisi yang akan ditampilkan di halaman beranda dan footer publik.
-- **Access CCTV Online (ACO) Badilag (`cctv_aco_url` & `cctv_aco_label`):**
+- **Access CCTV Online (ACO) Badilag (`cctv_aco_url`, `cctv_aco_label`, & opsional `cctv_stream_url`):**
   - Masukkan URL portal pemantauan **ACO Badilag** milik satuan kerja beserta label singkatnya (contoh: *Access CCTV Online - PA Gorontalo*).
-  - Ditampilkan sebagai kartu akses cepat berkinerja ringan di beranda yang membuka portal ACO di tab baru tanpa membebani kecepatan muat beranda dengan aliran video langsung.
+  - Saat disimpan, SatkerCMS memeriksa kebijakan header `X-Frame-Options` / `CSP frame-ancestors` secara otomatis: untuk host non-embed seperti `cctv.badilag.net`, tombol melayang **CCTV ACO** di pojok kanan bawah membuka jendela mini melayang 1-klik (`520x380`) di desktop dan kartu tautan resmi di ponsel tanpa galat `refused to connect`.
+  - Apabila satuan kerja memiliki siaran langsung sendiri (seperti YouTube Live atau stream yang mengizinkan iframe), isi kolom opsional **URL Siaran Langsung (`cctv_stream_url`)** agar siaran tampil langsung di dalam pemutar mini melayang.
 
 ### 5.6 Seksi 6: Pengubahan Tingkat Peradilan (Khusus Super Admin)
 
@@ -401,8 +406,8 @@ Halaman statis digunakan untuk profil pengadilan, layanan hukum, transparansi SA
 | **`richtext` (Teks Kaya)** | Konten narasi, daftar, tabel, gambar, dan tautan PDF menggunakan **3-Tab Studio TinyMCE 8** (*Editor Visual*, *Kode HTML*, dan *Pratinjau*). |
 | **`document_list` (Daftar Dokumen PDF)** | Menampilkan tabel arsip PDF otomatis berdasarkan kategori koleksi (misal `lkjip`, `renstra`, `dipa`, `lra`, `calk`, `sop_ppid`, `biaya_perkara`, `sisa_panjar`). |
 | **`article_list` (Daftar Publikasi)** | Menampilkan daftar otomatis berita/artikel berdasarkan kategori publikasi tertentu (misal artikel Prodeo/Posbakum atau Informasi Serta Merta). |
-| **`embed_fallback` (Integrasi SIPP / SIMTEPA)** | Menampilkan *iframe* SIPP (Daftar Perkara, Jadwal Sidang, Statistik) atau SIMTEPA (**Bagan Struktur Organisasi Langsung**, **Profil Pegawai 7 Tab**, **Struktur Pejabat 6 Tab**, atau **7 Kategori Satuan**) lengkap dengan tombol fallback ke **Data Cadangan Lokal**. |
-| **`external_portal` (Kartu Portal Eksternal)** | Kartu rujukan resmi dengan deskripsi dan tombol akses menuju SIPP, e-Court MARI, Direktori Putusan, atau SIWAS. |
+| **`embed_fallback` (Integrasi SIPP / SIMTEPA)** | Menampilkan olahan data *native realtime* SIPP (Daftar Perkara, Jadwal Sidang, Statistik) maupun SIMTEPA (**Bagan Struktur Organisasi Perma 7/2015**, **Profil Pegawai 7 Tab JSON**, atau **7 Kategori Satuan**) dalam tata letak 2 kolom konsisten lengkap dengan fallback ke **Data Cadangan Lokal**. |
+| **`external_portal` (Kartu Portal Eksternal / SIPETA / SIPP)** | Kartu rujukan resmi menuju e-Court MARI, Direktori Putusan, atau SIWAS, serta otomatis menampilkan penampil dokumen interaktif *native* saat tautan mengarah ke portal **SIPETA (`/informasi/{1..14}`)** atau **SIPP**. |
 | **`map_yurisdiksi` (Peta Wilayah Yurisdiksi)** | Peta interaktif lokasi dan wilayah hukum satuan kerja berdasarkan koordinat `latitude`, `longitude`, dan tingkat `zoom` (Kriteria `1.b.p.b`). |
 | **`satker_contact` (Alamat & Foto Gedung)** | Menarik otomatis alamat terstruktur, telepon, email, jam kerja PTSP, dan foto gedung dari Pengaturan Satker (Kriteria `1.b.p.d`). |
 
