@@ -49,6 +49,11 @@ class Dashboard extends Component
 
     public ?string $quickDraftNotice = null;
 
+    /**
+     * @var ?array<string, mixed>
+     */
+    private ?array $freshUpdateState = null;
+
     public function mount(): void
     {
         $this->authorizeView();
@@ -78,6 +83,7 @@ class Dashboard extends Component
         $this->updateError = null;
 
         $state = $updateChecker->check(force: true);
+        $this->freshUpdateState = $state;
 
         activity('system')
             ->causedBy($user->id)
@@ -95,8 +101,18 @@ class Dashboard extends Component
             return;
         }
 
+        if (! $updateChecker->lastPersistSucceeded()) {
+            $this->updateError = 'Berkas status pembaruan (storage/app/cms-update-state.json) tidak dapat ditulis; status sementara disimpan di cache. Periksa izin tulis folder storage/app/.';
+        }
+
         if (($state['update_available'] ?? false) === true) {
-            $this->updateNotice = 'Tersedia pembaruan baru versi '.($state['latest_version'] ?? '').'. Gunakan perintah terminal pada kotak informasi di bawah untuk memperbarui server.';
+            $canUseWebTrigger = $user->hasRole('super_admin')
+                && (bool) config('satker.update.web_trigger_enabled', true)
+                && ($state['channel'] ?? 'stable') === 'stable';
+
+            $this->updateNotice = $canUseWebTrigger
+                ? 'Tersedia pembaruan baru versi '.($state['latest_version'] ?? '').'. Klik tombol Perbarui pada kotak informasi di bawah untuk memasang lewat cron, atau gunakan perintah terminal.'
+                : 'Tersedia pembaruan baru versi '.($state['latest_version'] ?? '').'. Gunakan perintah terminal pada kotak informasi di bawah untuk memperbarui server.';
 
             return;
         }
@@ -312,7 +328,9 @@ class Dashboard extends Component
             && $user->hasRole('super_admin')
             && (bool) config('satker.update.web_trigger_enabled', true);
         // Never block Dashboard render with synchronous GitHub HTTP; scheduled cms:check-update & manual button refresh this state.
-        $updateState = $canManageUpdates ? $updateChecker->getCachedState() : null;
+        $updateState = $canManageUpdates
+            ? ($this->freshUpdateState ?? $updateChecker->getCachedState())
+            : null;
         $updateJob = $canTriggerWebUpdate ? $updateQueue->getJobStatus() : null;
         $hasRollbackCandidate = $canTriggerWebUpdate && $updater->hasRollbackCandidate();
         $pendingMigrationsCount = $user !== null && $user->hasRole('super_admin')

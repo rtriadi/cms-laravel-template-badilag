@@ -16,9 +16,18 @@ class CmsUpdateCheckService
 {
     public const int ERROR_BACKOFF_SECONDS = 3600;
 
+    private const string FALLBACK_CACHE_PREFIX = 'cms.update.state.fallback.v1:';
+
+    private bool $lastPersistSucceeded = true;
+
     public function __construct(
         private readonly ?string $versionFilePath = null,
     ) {}
+
+    public function lastPersistSucceeded(): bool
+    {
+        return $this->lastPersistSucceeded;
+    }
 
     /**
      * @return array{
@@ -63,17 +72,17 @@ class CmsUpdateCheckService
         ];
 
         $statePath = $this->stateFilePath();
-        if (! is_file($statePath) || ! is_readable($statePath)) {
-            return $defaults;
+        $diskDecoded = $this->readDecodedStateFile($statePath);
+        $cacheDecoded = $this->readFallbackCachedState($statePath);
+
+        $decoded = null;
+        if ($cacheDecoded !== null && ($diskDecoded === null || (int) ($cacheDecoded['checked_at'] ?? 0) >= (int) ($diskDecoded['checked_at'] ?? 0))) {
+            $decoded = $cacheDecoded;
+        } elseif ($diskDecoded !== null) {
+            $decoded = $diskDecoded;
         }
 
-        $raw = @file_get_contents($statePath);
-        if (! is_string($raw) || trim($raw) === '') {
-            return $defaults;
-        }
-
-        $decoded = json_decode($raw, true);
-        if (! is_array($decoded)) {
+        if ($decoded === null) {
             return $defaults;
         }
 
@@ -478,16 +487,100 @@ class CmsUpdateCheckService
     /**
      * @param  array<string, mixed>  $state
      */
-    private function persistState(array $state): void
+    private function persistState(array $state): bool
     {
         $path = $this->stateFilePath();
         $dir = dirname($path);
+        $encoded = json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
-        if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
-            return;
+        $written = false;
+        if (is_string($encoded) && ! is_dir($path) && (is_dir($dir) || @mkdir($dir, 0775, true) || is_dir($dir))) {
+            $tmpPath = $dir.DIRECTORY_SEPARATOR.'.'.basename($path).'.tmp.'.bin2hex(random_bytes(4));
+
+            if (@file_put_contents($tmpPath, $encoded) !== false) {
+                @chmod($tmpPath, 0664);
+
+                if (@rename($tmpPath, $path)) {
+                    $written = true;
+                } else {
+                    @unlink($tmpPath);
+                }
+            }
+
+            if (! $written && @file_put_contents($path, $encoded, LOCK_EX) !== false) {
+                $written = true;
+            }
+
+            if (! $written && @file_put_contents($path, $encoded) !== false) {
+                $written = true;
+            }
+
+            if ($written) {
+                @chmod($path, 0664);
+            }
         }
 
-        @file_put_contents($path, json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX);
+        if ($written) {
+            $this->lastPersistSucceeded = true;
+
+            try {
+                Cache::forget($this->fallbackCacheKey($path));
+            } catch (Throwable) {
+                // Non-fatal if cache store is unavailable during CLI maintenance.
+            }
+
+            return true;
+        }
+
+        $this->lastPersistSucceeded = false;
+        Log::warning("Gagal menulis status pembaruan SatkerCMS ke berkas {$path}; menggunakan cache cadangan.");
+
+        try {
+            $ttl = max(300, (int) config('satker.update.check_ttl_seconds', 43200));
+            Cache::put($this->fallbackCacheKey($path), $state, $ttl);
+        } catch (Throwable) {
+            // Non-fatal if cache store is also unavailable.
+        }
+
+        return false;
+    }
+
+    /**
+     * @return ?array<string, mixed>
+     */
+    private function readDecodedStateFile(string $statePath): ?array
+    {
+        if (! is_file($statePath) || ! is_readable($statePath)) {
+            return null;
+        }
+
+        $raw = @file_get_contents($statePath);
+        if (! is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+
+        $decoded = json_decode($raw, true);
+
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * @return ?array<string, mixed>
+     */
+    private function readFallbackCachedState(string $statePath): ?array
+    {
+        try {
+            $cached = Cache::get($this->fallbackCacheKey($statePath));
+
+            return is_array($cached) ? $cached : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private function fallbackCacheKey(string $statePath): string
+    {
+        return self::FALLBACK_CACHE_PREFIX.sha1($statePath);
     }
 
     private function stateFilePath(): string

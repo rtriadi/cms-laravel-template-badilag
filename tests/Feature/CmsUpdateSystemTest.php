@@ -874,3 +874,130 @@ it('allows only super_admin to queue or cancel 1-click web updates on Dashboard 
         ->call('queueWebUpdate')
         ->assertForbidden();
 });
+
+it('keeps update banner and 1-click queue working when state file path cannot be written', function (): void {
+    $this->seed(RoleAndPermissionSeeder::class);
+
+    SatkerSetting::query()->create([
+        'nama_satker' => 'Pengadilan Agama Uji',
+        'jenis_badan' => 'PA',
+        'tingkat' => 'pertama',
+        'is_setup_completed' => true,
+        'is_tingkat_locked' => true,
+    ]);
+
+    $superAdmin = User::factory()->create([
+        'two_factor_secret' => encrypt('secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['code-1'])),
+        'two_factor_confirmed_at' => now(),
+    ]);
+    $superAdmin->assignRole('super_admin');
+
+    $blockerFile = $this->tempDir.DIRECTORY_SEPARATOR.'not-a-directory';
+    file_put_contents($blockerFile, 'blocker');
+    config()->set('satker.update.state_path', $blockerFile.DIRECTORY_SEPARATOR.'cms-update-state.json');
+
+    Http::fake([
+        'https://api.github.com/repos/rtriadi/cms-laravel-template-badilag/releases/latest' => Http::response([
+            'tag_name' => 'v1.2.0',
+            'draft' => false,
+            'prerelease' => false,
+            'published_at' => '2026-12-01T01:29:56Z',
+            'html_url' => 'https://github.com/rtriadi/cms-laravel-template-badilag/releases/tag/v1.2.0',
+            'body' => 'Rilis 1.2.0',
+            'assets' => [
+                [
+                    'name' => 'satkercms-v1.2.0.zip',
+                    'browser_download_url' => 'https://github.com/rtriadi/cms-laravel-template-badilag/releases/download/v1.2.0/satkercms-v1.2.0.zip',
+                ],
+                [
+                    'name' => 'satkercms-v1.2.0.zip.sha256',
+                    'browser_download_url' => 'https://github.com/rtriadi/cms-laravel-template-badilag/releases/download/v1.2.0/satkercms-v1.2.0.zip.sha256',
+                ],
+            ],
+        ], 200),
+    ]);
+
+    $this->actingAs($superAdmin);
+
+    Livewire::test(Dashboard::class)
+        ->call('checkForUpdates')
+        ->assertSee('Pembaruan SatkerCMS Tersedia')
+        ->assertSee('Perbarui ke v1.2.0')
+        ->assertSee('php artisan cms:update')
+        ->assertSee('tidak dapat ditulis')
+        ->call('queueWebUpdate')
+        ->assertSee('Menunggu antrean');
+});
+
+it('resolves default update file paths dynamically without baking absolute paths into config and falls back to cache when disk state fails', function (): void {
+    $rawConfig = require config_path('satker.php');
+    expect($rawConfig['update']['state_path'])->toBe('')
+        ->and($rawConfig['update']['trigger_path'])->toBe('')
+        ->and($rawConfig['update']['job_status_path'])->toBe('');
+
+    $blockerFile = $this->tempDir.DIRECTORY_SEPARATOR.'state-blocker';
+    file_put_contents($blockerFile, 'blocker');
+    config()->set('satker.update.state_path', $blockerFile.DIRECTORY_SEPARATOR.'cms-update-state.json');
+
+    Http::fake([
+        'https://api.github.com/repos/rtriadi/cms-laravel-template-badilag/releases/latest' => Http::response([
+            'tag_name' => 'v1.2.0',
+            'draft' => false,
+            'prerelease' => false,
+            'published_at' => '2026-12-01T01:29:56Z',
+            'html_url' => 'https://github.com/rtriadi/cms-laravel-template-badilag/releases/tag/v1.2.0',
+            'body' => 'Rilis 1.2.0',
+            'assets' => [],
+        ], 200),
+    ]);
+
+    $service = new CmsUpdateCheckService($this->versionFile);
+    $checked = $service->check(force: true);
+
+    expect($checked['update_available'])->toBeTrue()
+        ->and($service->lastPersistSucceeded())->toBeFalse();
+
+    $cached = $service->getCachedState();
+    expect($cached['update_available'])->toBeTrue()
+        ->and($cached['latest_version'])->toBe('1.2.0')
+        ->and($cached['latest_tag'])->toBe('v1.2.0');
+
+    // Once installed version catches up (e.g. after update), update_available must clear cleanly
+    file_put_contents($this->versionFile, json_encode([
+        'version' => '1.2.0',
+        'commit' => '2222222222222222222222222222222222222222',
+        'released_at' => '2026-12-01T01:29:56Z',
+        'min_php' => '8.4.1',
+    ], JSON_THROW_ON_ERROR));
+
+    $service->markInstalled('1.2.0');
+    expect($service->getCachedState()['update_available'])->toBeFalse();
+});
+
+it('throws when queue files cannot be written and expires stale queued jobs even when trigger file remains on disk', function (): void {
+    $queue = new CmsUpdateQueueService;
+
+    // Stale queued job must expire after TRIGGER_TTL_SECONDS even if cron never consumed the trigger file
+    $queue->enqueueUpdate('v1.2.0', false, 1, 'Super Admin', '1.1.0');
+    $job = json_decode((string) file_get_contents($this->jobStatusFile), true);
+    $job['queued_at'] = now()->subMinutes(35)->timestamp;
+    file_put_contents($this->jobStatusFile, json_encode($job, JSON_THROW_ON_ERROR));
+
+    expect(is_file($this->triggerFile))->toBeTrue();
+
+    $expiredStatus = $queue->getJobStatus();
+    expect($expiredStatus)->not->toBeNull()
+        ->and($expiredStatus['status'])->toBe('failed')
+        ->and($expiredStatus['message'])->toContain('kedaluwarsa')
+        ->and(is_file($this->triggerFile))->toBeFalse();
+
+    // Unwritable trigger path must fail loudly instead of silently reporting queued
+    $queue->clearJobStatus();
+    $unwritableDir = $this->tempDir.DIRECTORY_SEPARATOR.'dir-as-trigger-file';
+    mkdir($unwritableDir, 0777, true);
+    config()->set('satker.update.trigger_path', $unwritableDir);
+
+    expect(fn () => $queue->enqueueUpdate('v1.2.0', false, 1, 'Super Admin', '1.1.0'))
+        ->toThrow(RuntimeException::class);
+});

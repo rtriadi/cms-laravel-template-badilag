@@ -7,6 +7,7 @@ use App\Support\SafeReleaseArchiveExtractor;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -741,6 +742,14 @@ class CmsZeroDowntimeUpdater
             ->timeout(180)
             ->run([PHP_BINARY, $artisanPath, 'cms:update', '--local-only', '--no-interaction']);
 
+        if (! $result->successful()) {
+            Log::error('Pasca-pertukaran berkas cms:update --local-only gagal', [
+                'exit_code' => $result->exitCode(),
+                'output' => Str::limit(trim($result->output()), 1000),
+                'error_output' => Str::limit(trim($result->errorOutput()), 1000),
+            ]);
+        }
+
         return $result->successful();
     }
 
@@ -967,6 +976,7 @@ class CmsZeroDowntimeUpdater
         if (! is_resource($handle)) {
             throw new RuntimeException('Gagal membuat berkas kunci pembaruan (cms-update.lock).');
         }
+        @chmod($lockFile, 0664);
 
         if (! flock($handle, LOCK_EX | LOCK_NB)) {
             fclose($handle);

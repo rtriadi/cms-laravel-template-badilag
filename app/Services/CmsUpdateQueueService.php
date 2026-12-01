@@ -266,9 +266,14 @@ class CmsUpdateQueueService
             }
         }
 
-        if ($status === 'queued' && ! is_file($this->triggerPath())) {
+        if ($status === 'queued') {
             $queuedAt = (int) ($decoded['queued_at'] ?? 0);
             if ($queuedAt > 0 && ($now - $queuedAt) > self::TRIGGER_TTL_SECONDS) {
+                $triggerPath = $this->triggerPath();
+                if (is_file($triggerPath)) {
+                    @unlink($triggerPath);
+                }
+
                 return $this->markFailed(
                     $decoded,
                     'Antrean pembaruan kedaluwarsa karena cron schedule:run belum mengeksekusinya dalam 30 menit.'
@@ -350,6 +355,10 @@ class CmsUpdateQueueService
      */
     private function writeJsonAtomically(string $path, array $data): void
     {
+        if (is_dir($path)) {
+            throw new RuntimeException("Gagal menyimpan berkas antrean pembaruan karena jalur target adalah direktori: {$path}");
+        }
+
         $dir = dirname($path);
         if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
             throw new RuntimeException("Gagal menyiapkan direktori status pembaruan: {$dir}");
@@ -360,7 +369,32 @@ class CmsUpdateQueueService
             throw new RuntimeException('Gagal mengodekan data antrean pembaruan ke JSON.');
         }
 
-        @file_put_contents($path, $encoded, LOCK_EX);
+        $written = false;
+        $tmpPath = $dir.DIRECTORY_SEPARATOR.'.'.basename($path).'.tmp.'.bin2hex(random_bytes(4));
+
+        if (@file_put_contents($tmpPath, $encoded) !== false) {
+            @chmod($tmpPath, 0664);
+
+            if (@rename($tmpPath, $path)) {
+                $written = true;
+            } else {
+                @unlink($tmpPath);
+            }
+        }
+
+        if (! $written && @file_put_contents($path, $encoded, LOCK_EX) !== false) {
+            $written = true;
+        }
+
+        if (! $written && @file_put_contents($path, $encoded) !== false) {
+            $written = true;
+        }
+
+        if (! $written) {
+            throw new RuntimeException("Gagal menulis berkas antrean pembaruan di {$path}. Periksa izin tulis direktori storage/app/.");
+        }
+
+        @chmod($path, 0664);
     }
 
     private function sanitizeOutputExcerpt(string $rawOutput): ?string
