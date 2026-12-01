@@ -11,6 +11,7 @@ use App\Services\LocalCaptchaService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 
 class PublicPostController extends Controller
@@ -50,14 +51,29 @@ class PublicPostController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $slug, RecordPostViewAction $recordView): View
+    public function show(Request $request, string $slug, RecordPostViewAction $recordView): View|Response
     {
-        $post = Post::query()
-            ->where('slug', $slug)
-            ->publishedActive()
-            ->firstOrFail();
+        $user = $request->user();
+        $canPreviewDraft = $request->boolean('preview')
+            && $user !== null
+            && ($user->can('manage-ppid-humas') || $user->hasAnyRole(['super_admin', 'admin_konten', 'penilai_internal']));
 
-        $recordView->execute($post, $request);
+        $postQuery = Post::query()->where('slug', $slug);
+        if (! $canPreviewDraft) {
+            $postQuery->publishedActive();
+        }
+
+        $post = $postQuery->firstOrFail();
+
+        $isPreviewMode = $canPreviewDraft && (
+            ! $post->is_published
+            || ($post->published_at !== null && $post->published_at->isFuture())
+            || ($post->expires_at !== null && $post->expires_at->isPast())
+        );
+
+        if (! $canPreviewDraft) {
+            $recordView->execute($post, $request);
+        }
 
         $comments = $post->approvedTopLevelComments()
             ->select(['id', 'post_id', 'parent_id', 'author_name', 'body', 'is_official_reply', 'created_at'])
@@ -117,7 +133,7 @@ class PublicPostController extends Controller
             Cache::put(self::CATEGORY_COUNTS_CACHE_KEY, $categoryCounts, 300);
         }
 
-        return view('public.posts.show', [
+        $viewData = [
             'post' => $post,
             'comments' => $comments,
             'approvedCommentsCount' => $approvedCommentsCount,
@@ -126,7 +142,16 @@ class PublicPostController extends Controller
             'categoryCounts' => $categoryCounts,
             'categories' => Post::categoryLabels(),
             'satker' => SatkerSetting::current(),
-        ]);
+            'isPreviewMode' => $isPreviewMode,
+        ];
+
+        if ($isPreviewMode) {
+            return response()
+                ->view('public.posts.show', $viewData)
+                ->header('X-Robots-Tag', 'noindex, nofollow');
+        }
+
+        return view('public.posts.show', $viewData);
     }
 
     public function storeComment(

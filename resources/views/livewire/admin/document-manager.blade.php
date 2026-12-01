@@ -17,7 +17,22 @@
         <section class="studio-card overflow-hidden lg:col-span-7">
             <div class="space-y-3 border-b border-hairline p-4 sm:p-5">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <h2 class="text-base font-bold text-ink">Daftar Dokumen ({{ number_format($documents->total()) }})</h2>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-base font-bold text-ink">
+                            {{ $showTrashed ? 'Tempat Sampah' : 'Daftar Dokumen' }} ({{ number_format($documents->total()) }})
+                        </h2>
+                        <button
+                            type="button"
+                            wire:click="$toggle('showTrashed')"
+                            @class([
+                                'inline-flex min-h-8 cursor-pointer items-center rounded-lg border px-2.5 text-xs font-semibold transition-colors',
+                                'border-red-300 bg-red-50 text-red-800' => $showTrashed,
+                                'border-hairline bg-white text-ink-body hover:border-primary hover:text-primary' => ! $showTrashed,
+                            ])
+                        >
+                            {{ $showTrashed ? 'Kembali ke Daftar Aktif' : 'Tempat Sampah ('.$trashedCount.')' }}
+                        </button>
+                    </div>
                     <div class="w-full sm:w-72">
                         <label for="doc_filter" class="sr-only">Pilih koleksi dokumen</label>
                         <x-admin.select id="doc_filter" wire:model.live="collectionFilter" search-placeholder="Cari koleksi SAKIP / DIPA / SK...">
@@ -70,6 +85,9 @@
                                         @if ($doc->file_path)
                                             <span class="rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">PDF Valid</span>
                                         @endif
+                                        @if (! $doc->is_published)
+                                            <span class="rounded bg-amber-50 px-2 py-0.5 font-semibold text-amber-800">Draf (Privat)</span>
+                                        @endif
                                         <span class="font-mono text-[11px] text-ink-muted">
                                             {{ \App\Support\Tanggal::format($doc->created_at, 'd M Y') }}
                                         </span>
@@ -80,13 +98,34 @@
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-2 text-xs sm:shrink-0">
-                                <button type="button" wire:click="edit({{ $doc->id }})" class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-hairline bg-white px-3.5 font-semibold text-ink hover:border-primary hover:bg-primary-soft hover:text-primary sm:min-h-8 sm:flex-none">
-                                    Ubah
-                                </button>
-                                <button type="button" wire:click="delete({{ $doc->id }})" wire:confirm="Hapus dokumen ini?" class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white px-3 font-semibold text-red-700 hover:bg-red-50 sm:min-h-8 sm:flex-none">
-                                    Hapus
-                                </button>
+                            <div class="flex flex-wrap items-center gap-2 text-xs sm:shrink-0 sm:flex-nowrap">
+                                @if ($showTrashed)
+                                    <button type="button" wire:click="restore({{ $doc->id }})" class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-primary bg-primary-soft px-3.5 font-semibold text-primary hover:bg-primary hover:text-white sm:min-h-8 sm:flex-none">
+                                        Pulihkan
+                                    </button>
+                                    @if ($canForceDelete)
+                                        <button type="button" wire:click="forceDelete({{ $doc->id }})" wire:confirm="Hapus permanen dokumen PDF ini? Tindakan tidak dapat dibatalkan." class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white px-3 font-semibold text-red-700 hover:bg-red-50 sm:min-h-8 sm:flex-none">
+                                            Hapus Permanen
+                                        </button>
+                                    @endif
+                                @else
+                                    @if ($doc->file_path)
+                                        <a
+                                            href="{{ route('admin.documents.file', $doc) }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-lg border border-primary/30 bg-primary-soft px-3 font-semibold text-primary hover:border-primary hover:bg-primary hover:text-white sm:min-h-8 sm:flex-none"
+                                        >
+                                            Lihat PDF
+                                        </a>
+                                    @endif
+                                    <button type="button" wire:click="edit({{ $doc->id }})" class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-hairline bg-white px-3.5 font-semibold text-ink hover:border-primary hover:bg-primary-soft hover:text-primary sm:min-h-8 sm:flex-none">
+                                        Ubah
+                                    </button>
+                                    <button type="button" wire:click="delete({{ $doc->id }})" wire:confirm="Pindahkan dokumen ini ke Tempat Sampah?" class="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white px-3 font-semibold text-red-700 hover:bg-red-50 sm:min-h-8 sm:flex-none">
+                                        Hapus
+                                    </button>
+                                @endif
                             </div>
                         </li>
                     @endforeach

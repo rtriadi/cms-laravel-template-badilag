@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\ContentRevision;
 use App\Models\CriteriaItem;
 use App\Models\Document;
 use App\Models\Page;
@@ -218,6 +219,7 @@ class PageManager extends Component
 
         if ($existing !== null) {
             $page = $existing;
+            ContentRevision::capture($page, auth()->id(), 'Sebelum pembaruan halaman');
             $page->update($payload);
             $this->statusNotice = 'Halaman berhasil diperbarui. Jika slug berubah, redirect 301 dibuat otomatis.';
         } else {
@@ -240,7 +242,58 @@ class PageManager extends Component
     {
         $this->authorizeAccess();
         Page::query()->findOrFail($id)->delete();
-        $this->statusNotice = 'Halaman berhasil dihapus.';
+        $this->statusNotice = 'Halaman dipindahkan ke Tempat Sampah.';
+    }
+
+    public function restore(int $id): void
+    {
+        $this->authorizeAccess();
+        $page = Page::onlyTrashed()->findOrFail($id);
+        $page->restore();
+
+        activity('page')
+            ->causedBy(auth()->user())
+            ->performedOn($page)
+            ->log('Memulihkan halaman dari Tempat Sampah');
+
+        $this->statusNotice = 'Halaman berhasil dipulihkan dari Tempat Sampah.';
+    }
+
+    public function forceDelete(int $id): void
+    {
+        $user = auth()->user();
+        abort_unless($user !== null && $user->hasAnyRole(['super_admin', 'admin_konten']), 403);
+
+        $page = Page::onlyTrashed()->findOrFail($id);
+        $page->revisions()->delete();
+        $page->forceDelete();
+
+        $this->statusNotice = 'Halaman dihapus secara permanen.';
+    }
+
+    public function restoreRevision(int $revisionId): void
+    {
+        $this->authorizeAccess();
+        abort_unless($this->editingId !== null, 404);
+
+        $page = Page::query()->findOrFail($this->editingId);
+        $revision = $page->revisions()->whereKey($revisionId)->firstOrFail();
+        $snap = is_array($revision->snapshot) ? $revision->snapshot : [];
+
+        ContentRevision::capture($page, auth()->id(), 'Sebelum pemulihan revisi #'.$revision->id);
+
+        $page->update([
+            'title' => (string) ($snap['title'] ?? $page->title),
+            'summary' => $snap['summary'] ?? $page->summary,
+            'meta_description' => $snap['meta_description'] ?? $page->meta_description,
+            'category_tag' => $snap['category_tag'] ?? $page->category_tag,
+            'criteria_code' => $snap['criteria_code'] ?? $page->criteria_code,
+            'tingkat_scope' => (string) ($snap['tingkat_scope'] ?? $page->tingkat_scope),
+            'blocks' => is_array($snap['blocks'] ?? null) ? $snap['blocks'] : $page->blocks,
+        ]);
+
+        $this->edit($page->id);
+        $this->statusNotice = 'Versi revisi #'.$revision->id.' berhasil dipulihkan.';
     }
 
     private function resetForm(): void
@@ -278,20 +331,35 @@ class PageManager extends Component
             ? 'COALESCE(json_array_length(blocks), 0) as blocks_count'
             : 'COALESCE(JSON_LENGTH(blocks), 0) as blocks_count';
 
+        $isTrashedView = $this->sectionFilter === 'trashed';
+        $trashedCount = Page::onlyTrashed()->count();
+
+        $baseQuery = $isTrashedView ? Page::onlyTrashed() : Page::query();
+
         $pages = $this->editorOpen
             ? collect()
-            : Page::query()
-                ->select(['id', 'title', 'slug', 'criteria_code', 'is_published', 'tingkat_scope'])
+            : $baseQuery
+                ->select(['id', 'title', 'slug', 'criteria_code', 'is_published', 'tingkat_scope', 'deleted_at'])
                 ->selectRaw($blockCountExpr)
-                ->when($this->sectionFilter !== '', function ($query): void {
+                ->when(! $isTrashedView && $this->sectionFilter !== '', function ($query): void {
                     $query->where('slug', 'like', $this->sectionFilter.'/%');
                 })
                 ->when(trim($this->search) !== '', function ($query): void {
                     $term = '%'.trim($this->search).'%';
                     $query->where(fn ($q) => $q->where('title', 'like', $term)->orWhere('slug', 'like', $term)->orWhere('criteria_code', 'like', $term));
                 })
-                ->orderBy('slug')
+                ->when($isTrashedView, fn ($q) => $q->orderByDesc('deleted_at'), fn ($q) => $q->orderBy('slug'))
                 ->get();
+
+        $revisions = ($this->editorOpen && $this->editingId !== null)
+            ? ContentRevision::query()
+                ->with('creator:id,name')
+                ->where('revisionable_type', Page::class)
+                ->where('revisionable_id', $this->editingId)
+                ->orderByDesc('id')
+                ->limit(10)
+                ->get()
+            : collect();
 
         return view('livewire.admin.page-manager', [
             'pages' => $pages,
@@ -299,6 +367,10 @@ class PageManager extends Component
             'criteriaOptions' => $this->editorOpen ? CriteriaItem::query()->orderBy('code')->get(['code', 'name']) : collect(),
             'collectionTypes' => Document::collectionTypes(),
             'postCategories' => Post::categoryLabels(),
+            'isTrashedView' => $isTrashedView,
+            'trashedCount' => $trashedCount,
+            'canForceDelete' => auth()->user()?->hasAnyRole(['super_admin', 'admin_konten']) ?? false,
+            'revisions' => $revisions,
         ])->title('Halaman & Page Builder');
     }
 }

@@ -134,6 +134,16 @@ it('executes bulk publish, draft, pin, and deletes WebP variants cleanly in Post
         ->assertHasNoErrors();
 
     expect(Post::query()->whereKey($p2->id)->exists())->toBeFalse()
+        ->and(Post::onlyTrashed()->whereKey($p2->id)->exists())->toBeTrue();
+
+    Livewire::test(PostManager::class)
+        ->set('statusFilter', 'trashed')
+        ->set('selectedIds', [(string) $p2->id])
+        ->set('bulkAction', 'force_delete')
+        ->call('applyBulkAction')
+        ->assertHasNoErrors();
+
+    expect(Post::withTrashed()->whereKey($p2->id)->exists())->toBeFalse()
         ->and(Storage::disk('public')->exists('posts/cover-uji.webp'))->toBeFalse()
         ->and(Storage::disk('public')->exists('posts/cover-uji-400w.webp'))->toBeFalse();
 });

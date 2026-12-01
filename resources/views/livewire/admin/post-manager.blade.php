@@ -31,9 +31,9 @@
                 </div>
 
                 <div class="flex shrink-0 flex-wrap items-center gap-2 md:flex-nowrap md:justify-end">
-                    @if ($editingId && $is_published && $slug)
+                    @if ($editingId && $slug)
                         <a
-                            href="{{ route('public.posts.show', ['slug' => $slug]) }}"
+                            href="{{ route('public.posts.show', ['slug' => $slug]) }}?preview=1"
                             target="_blank"
                             rel="noopener noreferrer"
                             class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg border border-hairline bg-white px-3.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary sm:min-h-10"
@@ -148,6 +148,20 @@
                         </div>
 
                         <flux:field>
+                            <flux:label for="post-published-at">Jadwal tayang (opsional)</flux:label>
+                            <input
+                                id="post-published-at"
+                                type="datetime-local"
+                                wire:model="publishedAt"
+                                class="min-h-11 w-full rounded-lg border border-[#768780] bg-white px-3 text-sm text-ink"
+                            >
+                            <p class="mt-1 text-xs text-ink-muted">Kosongkan untuk tayang langsung, atau pilih waktu mendatang agar terbit otomatis.</p>
+                            @error('publishedAt')
+                                <p class="mt-1 text-xs font-semibold text-red-700">{{ $message }}</p>
+                            @enderror
+                        </flux:field>
+
+                        <flux:field>
                             <flux:label for="post-expires-at">Kedaluwarsa tayang (opsional)</flux:label>
                             <input
                                 id="post-expires-at"
@@ -199,6 +213,35 @@
                             {{ trim(strip_tags((string) $excerpt)) ?: 'Ringkasan publikasi akan ditampilkan di sini pada hasil pencarian Google.' }}
                         </p>
                     </div>
+
+                    @if ($editingId && $revisions->isNotEmpty())
+                        <div class="studio-card space-y-3 p-5">
+                            <div class="flex items-center justify-between gap-2">
+                                <h2 class="text-sm font-bold text-ink">Riwayat Revisi ({{ $revisions->count() }})</h2>
+                                <span class="text-[11px] text-ink-muted">Maks. 10 versi</span>
+                            </div>
+                            <ul class="divide-y divide-hairline/70 text-xs">
+                                @foreach ($revisions as $rev)
+                                    <li wire:key="post-rev-{{ $rev->id }}" class="flex items-start justify-between gap-2 py-2.5">
+                                        <div class="min-w-0">
+                                            <p class="truncate font-semibold text-ink">{{ $rev->title }}</p>
+                                            <p class="mt-0.5 text-[11px] text-ink-muted">
+                                                {{ $rev->created_at?->format('d M Y, H:i') }} &middot; {{ $rev->creator?->name ?? 'Sistem' }}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            wire:click="restoreRevision({{ $rev->id }})"
+                                            wire:confirm="Pulihkan isi publikasi ke versi revisi ini? Versi saat ini akan disimpan otomatis sebagai revisi baru."
+                                            class="shrink-0 cursor-pointer rounded-md border border-hairline bg-white px-2.5 py-1 text-[11px] font-semibold text-primary hover:border-primary hover:bg-primary-soft"
+                                        >
+                                            Pulihkan
+                                        </button>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
                 </aside>
             </form>
         </div>
@@ -227,8 +270,10 @@
                     @foreach ([
                         '' => ['Semua', $statusCounts['all']],
                         'published' => ['Tayang', $statusCounts['published']],
+                        'scheduled' => ['Terjadwal', $statusCounts['scheduled']],
                         'draft' => ['Draf', $statusCounts['draft']],
                         'pinned' => ['Disematkan', $statusCounts['pinned']],
+                        'trashed' => ['Tempat Sampah', $statusCounts['trashed']],
                     ] as $stKey => [$stName, $stCount])
                         <button
                             type="button"
@@ -278,11 +323,18 @@
                             <div class="w-48">
                                 <x-admin.select wire:model="bulkAction" aria-label="Pilih aksi massal publikasi" :compact="true" search-placeholder="Cari aksi...">
                                     <option value="">Pilih aksi massal...</option>
-                                    <option value="publish">Tayangkan ke Portal</option>
-                                    <option value="draft">Jadikan Draf</option>
-                                    <option value="pin">Sematkan di Atas</option>
-                                    <option value="unpin">Lepas Sematan</option>
-                                    <option value="delete">Hapus Permanen</option>
+                                    @if ($isTrashedView)
+                                        <option value="restore">Pulihkan dari Sampah</option>
+                                        @if ($canForceDelete)
+                                            <option value="force_delete">Hapus Permanen</option>
+                                        @endif
+                                    @else
+                                        <option value="publish">Tayangkan ke Portal</option>
+                                        <option value="draft">Jadikan Draf</option>
+                                        <option value="pin">Sematkan di Atas</option>
+                                        <option value="unpin">Lepas Sematan</option>
+                                        <option value="delete">Pindah ke Tempat Sampah</option>
+                                    @endif
                                 </x-admin.select>
                             </div>
                             <button type="submit" class="inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-gold px-4 text-xs font-bold text-ink hover:opacity-90 sm:min-h-9">
@@ -344,19 +396,26 @@
                                 </div>
 
                                 <div class="grid grid-cols-3 gap-2">
-                                    <button type="button" wire:click="edit({{ $post->id }})" x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-primary bg-white px-3 text-xs font-semibold text-primary hover:bg-primary-soft">
-                                        Ubah
-                                    </button>
-                                    @if ($post->is_published)
-                                        <a href="{{ route('public.posts.show', ['slug' => $post->slug]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-hairline bg-white px-3 text-xs font-semibold text-ink hover:bg-mist">
-                                            Lihat
-                                        </a>
+                                    @if ($isTrashedView)
+                                        <button type="button" wire:click="restore({{ $post->id }})" class="col-span-2 inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-primary bg-primary-soft px-3 text-xs font-semibold text-primary hover:bg-primary hover:text-white">
+                                            Pulihkan
+                                        </button>
+                                        @if ($canForceDelete)
+                                            <button type="button" wire:click="forceDelete({{ $post->id }})" wire:confirm="Hapus permanen publikasi ini? Tindakan tidak dapat dibatalkan." class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50">
+                                                Hapus Permanen
+                                            </button>
+                                        @endif
                                     @else
-                                        <span class="inline-flex min-h-11 items-center justify-center rounded-lg border border-hairline/60 bg-mist px-3 text-xs text-ink-muted">Draf</span>
+                                        <button type="button" wire:click="edit({{ $post->id }})" x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-primary bg-white px-3 text-xs font-semibold text-primary hover:bg-primary-soft">
+                                            Ubah
+                                        </button>
+                                        <a href="{{ route('public.posts.show', ['slug' => $post->slug]) }}{{ ! $post->is_published || ($post->published_at && $post->published_at->isFuture()) ? '?preview=1' : '' }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-hairline bg-white px-3 text-xs font-semibold text-ink hover:bg-mist">
+                                            {{ $post->is_published && (! $post->published_at || ! $post->published_at->isFuture()) ? 'Lihat' : 'Pratinjau' }}
+                                        </a>
+                                        <button type="button" wire:click="delete({{ $post->id }})" wire:confirm="Pindahkan publikasi ini ke Tempat Sampah?" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50">
+                                            Sampah
+                                        </button>
                                     @endif
-                                    <button type="button" wire:click="delete({{ $post->id }})" wire:confirm="Hapus publikasi ini?" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50">
-                                        Hapus
-                                    </button>
                                 </div>
                             </li>
                         @endforeach
@@ -424,14 +483,27 @@
                                             {{ $categories[$post->category] ?? $post->category }}
                                         </td>
                                         <td class="whitespace-nowrap px-3 py-4 align-middle">
-                                            <span @class([
-                                                'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold',
-                                                'bg-emerald-50 text-emerald-800' => $post->is_published,
-                                                'bg-mist text-ink-body' => ! $post->is_published,
-                                            ])>
-                                                <span class="size-1.5 rounded-full {{ $post->is_published ? 'bg-emerald-700' : 'bg-ink-muted' }}" aria-hidden="true"></span>
-                                                {{ $post->is_published ? 'Tayang' : 'Draf' }}
-                                            </span>
+                                            @php
+                                                $isScheduledPost = ! $isTrashedView && $post->is_published && $post->published_at !== null && $post->published_at->isFuture();
+                                            @endphp
+                                            @if ($isTrashedView)
+                                                <span class="inline-flex items-center gap-1.5 rounded-md bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-800">
+                                                    Di Sampah
+                                                </span>
+                                            @elseif ($isScheduledPost)
+                                                <span class="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                                                    Terjadwal ({{ $post->published_at->format('d/m H:i') }})
+                                                </span>
+                                            @else
+                                                <span @class([
+                                                    'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold',
+                                                    'bg-emerald-50 text-emerald-800' => $post->is_published,
+                                                    'bg-mist text-ink-body' => ! $post->is_published,
+                                                ])>
+                                                    <span class="size-1.5 rounded-full {{ $post->is_published ? 'bg-emerald-700' : 'bg-ink-muted' }}" aria-hidden="true"></span>
+                                                    {{ $post->is_published ? 'Tayang' : 'Draf' }}
+                                                </span>
+                                            @endif
                                         </td>
                                         <td class="whitespace-nowrap px-3 py-4 text-right align-middle font-mono text-xs text-ink-body">
                                             {{ number_format((int) $post->views_count) }}
@@ -446,17 +518,26 @@
                                         </td>
                                         <td class="whitespace-nowrap py-4 pr-6 pl-3 text-right align-middle">
                                             <div class="inline-flex items-center gap-1.5">
-                                                @if ($post->is_published)
-                                                    <a href="{{ route('public.posts.show', ['slug' => $post->slug]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex h-8 items-center rounded-lg border border-hairline bg-white px-2.5 text-xs font-semibold text-ink-body hover:border-primary hover:text-primary">
-                                                        Lihat
+                                                @if ($isTrashedView)
+                                                    <button type="button" wire:click="restore({{ $post->id }})" class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-primary bg-primary-soft px-3 text-xs font-semibold text-primary hover:bg-primary hover:text-white">
+                                                        Pulihkan
+                                                    </button>
+                                                    @if ($canForceDelete)
+                                                        <button type="button" wire:click="forceDelete({{ $post->id }})" wire:confirm="Hapus permanen publikasi ini? Tindakan tidak dapat dibatalkan." class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50">
+                                                            Hapus Permanen
+                                                        </button>
+                                                    @endif
+                                                @else
+                                                    <a href="{{ route('public.posts.show', ['slug' => $post->slug]) }}{{ ! $post->is_published || $isScheduledPost ? '?preview=1' : '' }}" target="_blank" rel="noopener noreferrer" class="inline-flex h-8 items-center rounded-lg border border-hairline bg-white px-2.5 text-xs font-semibold text-ink-body hover:border-primary hover:text-primary">
+                                                        {{ $post->is_published && ! $isScheduledPost ? 'Lihat' : 'Pratinjau' }}
                                                     </a>
+                                                    <button type="button" wire:click="edit({{ $post->id }})" x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })" class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-hairline bg-white px-3 text-xs font-semibold text-ink hover:border-primary hover:bg-primary-soft hover:text-primary">
+                                                        Ubah
+                                                    </button>
+                                                    <button type="button" wire:click="delete({{ $post->id }})" wire:confirm="Pindahkan publikasi ini ke Tempat Sampah?" class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50">
+                                                        Hapus
+                                                    </button>
                                                 @endif
-                                                <button type="button" wire:click="edit({{ $post->id }})" x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })" class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-hairline bg-white px-3 text-xs font-semibold text-ink hover:border-primary hover:bg-primary-soft hover:text-primary">
-                                                    Ubah
-                                                </button>
-                                                <button type="button" wire:click="delete({{ $post->id }})" wire:confirm="Hapus publikasi ini?" class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50">
-                                                    Hapus
-                                                </button>
                                             </div>
                                         </td>
                                     </tr>

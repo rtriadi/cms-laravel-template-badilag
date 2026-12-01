@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -30,7 +32,7 @@ use Spatie\Activitylog\Support\LogOptions;
 class Page extends Model
 {
     /** @use HasFactory<PageFactory> */
-    use HasFactory, LogsActivity;
+    use HasFactory, LogsActivity, SoftDeletes;
 
     /**
      * @return array<string, string>
@@ -55,6 +57,14 @@ class Page extends Model
         });
 
         static::deleted(function (): void {
+            MenuItem::flushPublicCache();
+            PublicHomeController::flushCache();
+            PublicComplianceController::flushCache();
+            PublicPageController::flushCache();
+            SecurityHeadersMiddleware::flushFrameSrcCache();
+        });
+
+        static::restored(function (): void {
             MenuItem::flushPublicCache();
             PublicHomeController::flushCache();
             PublicComplianceController::flushCache();
@@ -97,6 +107,14 @@ class Page extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id');
+    }
+
+    /**
+     * @return MorphMany<ContentRevision, $this>
+     */
+    public function revisions(): MorphMany
+    {
+        return $this->morphMany(ContentRevision::class, 'revisionable')->orderByDesc('id');
     }
 
     public function publicUrl(bool $absolute = true): string

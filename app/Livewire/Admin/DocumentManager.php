@@ -24,6 +24,8 @@ class DocumentManager extends Component
 
     public string $yearFilter = '';
 
+    public bool $showTrashed = false;
+
     #[Locked]
     public ?int $editingId = null;
 
@@ -80,6 +82,11 @@ class DocumentManager extends Component
     }
 
     public function updatingYearFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingShowTrashed(): void
     {
         $this->resetPage();
     }
@@ -194,11 +201,86 @@ class DocumentManager extends Component
         $doc->delete();
 
         if (is_string($filePath) && $filePath !== '') {
-            Storage::disk('public')->delete($filePath);
-            Storage::disk('local')->delete($filePath);
+            $this->quarantineDocumentFile($filePath);
         }
 
-        $this->statusNotice = 'Dokumen berhasil dihapus.';
+        $this->statusNotice = 'Dokumen dipindahkan ke Tempat Sampah.';
+    }
+
+    public function restore(int $id): void
+    {
+        $this->authorizeAccess();
+        $doc = Document::onlyTrashed()->findOrFail($id);
+        $this->authorizeCollection($doc->collection_type);
+
+        if (is_string($doc->file_path) && $doc->file_path !== '') {
+            $this->restoreQuarantinedDocumentFile($doc->file_path, (bool) $doc->is_published);
+        }
+
+        $doc->restore();
+
+        activity('document')
+            ->causedBy(auth()->user())
+            ->performedOn($doc)
+            ->log('Memulihkan dokumen PDF dari Tempat Sampah');
+
+        $this->statusNotice = 'Dokumen berhasil dipulihkan dari Tempat Sampah.';
+    }
+
+    public function forceDelete(int $id): void
+    {
+        $user = auth()->user();
+        abort_unless($user !== null && $user->hasAnyRole(['super_admin', 'admin_konten']), 403);
+
+        $doc = Document::onlyTrashed()->findOrFail($id);
+        $filePath = $doc->file_path;
+        $doc->forceDelete();
+
+        if (is_string($filePath) && $filePath !== '') {
+            Storage::disk('public')->delete($filePath);
+            Storage::disk('local')->delete($filePath);
+            Storage::disk('local')->delete('trash/'.ltrim($filePath, '/'));
+        }
+
+        $this->statusNotice = 'Dokumen dihapus secara permanen.';
+    }
+
+    private function quarantineDocumentFile(string $filePath): void
+    {
+        $clean = ltrim($filePath, '/');
+        $trashPath = 'trash/'.$clean;
+        $publicDisk = Storage::disk('public');
+        $privateDisk = Storage::disk('local');
+
+        $bytes = null;
+        if ($publicDisk->exists($clean)) {
+            $bytes = $publicDisk->get($clean);
+        } elseif ($privateDisk->exists($clean)) {
+            $bytes = $privateDisk->get($clean);
+        }
+
+        if (is_string($bytes)) {
+            $privateDisk->put($trashPath, $bytes);
+        }
+
+        $publicDisk->delete($clean);
+        $privateDisk->delete($clean);
+    }
+
+    private function restoreQuarantinedDocumentFile(string $filePath, bool $shouldBePublic): void
+    {
+        $clean = ltrim($filePath, '/');
+        $trashPath = 'trash/'.$clean;
+        $privateDisk = Storage::disk('local');
+        $targetDisk = Storage::disk($shouldBePublic ? 'public' : 'local');
+
+        if ($privateDisk->exists($trashPath)) {
+            $bytes = $privateDisk->get($trashPath);
+            if (is_string($bytes)) {
+                $targetDisk->put($clean, $bytes);
+                $privateDisk->delete($trashPath);
+            }
+        }
     }
 
     private function syncDocumentStorageVisibility(string $filePath, bool $shouldBePublic): void
@@ -295,22 +377,28 @@ class DocumentManager extends Component
             ->pluck('year')
             ->all();
 
-        $documents = Document::query()
+        $trashedCount = Document::onlyTrashed()
+            ->where('collection_type', $this->collectionFilter)
+            ->count();
+
+        $baseQuery = $this->showTrashed ? Document::onlyTrashed() : Document::query();
+
+        $documents = $baseQuery
             ->where('collection_type', $this->collectionFilter)
             ->when($this->yearFilter !== '', fn ($q) => $q->where('year', (int) $this->yearFilter))
             ->when(trim($this->search) !== '', function ($q): void {
                 $term = '%'.trim($this->search).'%';
                 $q->where(fn ($sub) => $sub->where('title', 'like', $term)->orWhere('status_label', 'like', $term));
             })
-            ->orderByDesc('year')
-            ->orderByDesc('month')
-            ->orderByDesc('id')
+            ->when($this->showTrashed, fn ($q) => $q->orderByDesc('deleted_at'), fn ($q) => $q->orderByDesc('year')->orderByDesc('month')->orderByDesc('id'))
             ->paginate(20);
 
         return view('livewire.admin.document-manager', [
             'documents' => $documents,
             'availableYears' => $availableYears,
             'collections' => $allowedCollections,
+            'trashedCount' => $trashedCount,
+            'canForceDelete' => auth()->user()?->hasAnyRole(['super_admin', 'admin_konten']) ?? false,
         ])->title('Dokumen SAKIP, Keuangan & Publik');
     }
 }

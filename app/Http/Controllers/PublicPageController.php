@@ -14,6 +14,7 @@ use App\Services\SimtepaJsonService;
 use App\Support\SafeHtml;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 
 class PublicPageController extends Controller
@@ -26,17 +27,25 @@ class PublicPageController extends Controller
         Cache::forever(self::SECTION_CACHE_VERSION_KEY, $nextVersion);
     }
 
-    public function show(Request $request, string $slug): View
+    public function show(Request $request, string $slug): View|Response
     {
         $cleanSlug = trim($slug, '/');
         $satker = SatkerSetting::current();
         $activeTingkat = $satker?->tingkat ?? 'pertama';
 
-        $page = Page::query()
-            ->where('slug', $cleanSlug)
-            ->where('is_published', true)
-            ->whereIn('tingkat_scope', ['all', $activeTingkat])
-            ->firstOrFail();
+        $user = $request->user();
+        $canPreviewDraft = $request->boolean('preview')
+            && $user !== null
+            && ($user->can('manage-pages') || $user->hasAnyRole(['super_admin', 'admin_konten', 'penilai_internal']));
+
+        $pageQuery = Page::query()->where('slug', $cleanSlug);
+        if (! $canPreviewDraft) {
+            $pageQuery->where('is_published', true)
+                ->whereIn('tingkat_scope', ['all', $activeTingkat]);
+        }
+
+        $page = $pageQuery->firstOrFail();
+        $isPreviewMode = $canPreviewDraft && ! $page->is_published;
 
         $resolvedTitle = $satker !== null
             ? $satker->replacePlaceholders($page->title)
@@ -247,7 +256,7 @@ class PublicPageController extends Controller
             });
         }
 
-        return view('public.page', [
+        $viewData = [
             'page' => $page,
             'resolvedTitle' => $resolvedTitle,
             'sectionLabel' => $sectionLabel,
@@ -264,7 +273,16 @@ class PublicPageController extends Controller
             'orgOfficials' => $orgOfficials,
             'schedules' => $schedules,
             'statistics' => $statistics,
-        ]);
+            'isPreviewMode' => $isPreviewMode,
+        ];
+
+        if ($isPreviewMode) {
+            return response()
+                ->view('public.page', $viewData)
+                ->header('X-Robots-Tag', 'noindex, nofollow');
+        }
+
+        return view('public.page', $viewData);
     }
 
     private function resolveMenuSectionLabel(Page $page, string $tingkat): ?string

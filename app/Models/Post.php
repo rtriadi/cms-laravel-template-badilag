@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Cache;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -36,7 +38,7 @@ use Spatie\Activitylog\Support\LogOptions;
 class Post extends Model
 {
     /** @use HasFactory<PostFactory> */
-    use HasFactory, LogsActivity;
+    use HasFactory, LogsActivity, SoftDeletes;
 
     /**
      * @return array<string, string>
@@ -63,6 +65,14 @@ class Post extends Model
         });
 
         static::deleted(function (): void {
+            Cache::forget(PostComment::PENDING_COUNT_CACHE_KEY);
+            PublicHomeController::flushCache();
+            PublicComplianceController::flushCache();
+            PublicPostController::flushCache();
+            Dashboard::flushMetricsCache();
+        });
+
+        static::restored(function (): void {
             Cache::forget(PostComment::PENDING_COUNT_CACHE_KEY);
             PublicHomeController::flushCache();
             PublicComplianceController::flushCache();
@@ -123,7 +133,15 @@ class Post extends Model
     }
 
     /**
-     * Scope published posts that have not passed their expiration timestamp.
+     * @return MorphMany<ContentRevision, $this>
+     */
+    public function revisions(): MorphMany
+    {
+        return $this->morphMany(ContentRevision::class, 'revisionable')->orderByDesc('id');
+    }
+
+    /**
+     * Scope published posts that are live (scheduled time reached and not expired).
      *
      * @param  Builder<Post>  $query
      * @return Builder<Post>
@@ -132,6 +150,10 @@ class Post extends Model
     {
         return $query
             ->where('is_published', true)
+            ->where(function (Builder $q): void {
+                $q->whereNull('published_at')
+                    ->orWhere('published_at', '<=', now());
+            })
             ->where(function (Builder $q): void {
                 $q->whereNull('expires_at')
                     ->orWhere('expires_at', '>', now());

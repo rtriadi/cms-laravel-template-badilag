@@ -78,6 +78,24 @@
     </div>
 
     <div class="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+        @if (! empty($isPreviewMode))
+            <div role="status" class="print-hidden flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-950">
+                <span>
+                    <strong>Mode Pratinjau Pengelola:</strong>
+                    @if (! $post->is_published)
+                        Publikasi ini masih berstatus <strong>Draf</strong> dan belum tayang ke masyarakat umum.
+                    @elseif ($post->published_at && $post->published_at->isFuture())
+                        Publikasi ini dijadwalkan tayang otomatis pada <strong>{{ \App\Support\Tanggal::format($post->published_at, 'd M Y, H:i') }}</strong>.
+                    @else
+                        Publikasi ini telah melewati batas kedaluwarsa tayang.
+                    @endif
+                </span>
+                <a href="{{ route('admin.posts', ['edit' => $post->id]) }}" class="rounded-lg bg-amber-900 px-3 py-1.5 font-semibold text-white hover:opacity-90">
+                    Kembali ke Editor
+                </a>
+            </div>
+        @endif
+
         <!-- Institutional Judicial Hero Banner -->
         <header class="relative overflow-hidden rounded-xl border border-emerald-900 border-b-4 border-b-gold bg-obsidian p-6 text-white shadow-xs sm:p-8">
             <svg aria-hidden="true" class="pub-crest-float pointer-events-none absolute -top-8 -right-8 size-56 text-white/6 sm:size-68" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">

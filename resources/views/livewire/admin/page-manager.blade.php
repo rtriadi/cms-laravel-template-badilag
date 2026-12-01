@@ -38,7 +38,7 @@
                 <div class="flex shrink-0 flex-wrap items-center gap-2 md:flex-nowrap md:justify-end">
                     @if ($editingId && $slug)
                         <a
-                            href="{{ route('public.page', ['slug' => $slug]) }}"
+                            href="{{ route('public.page', ['slug' => $slug]) }}?preview=1"
                             target="_blank"
                             rel="noopener noreferrer"
                             class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg border border-hairline bg-white px-3.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary sm:min-h-10"
@@ -386,6 +386,35 @@
                             </flux:button>
                         </div>
                     </div>
+
+                    @if ($editingId && $revisions->isNotEmpty())
+                        <div class="studio-card mt-4 space-y-3 p-5">
+                            <div class="flex items-center justify-between gap-2">
+                                <h2 class="text-sm font-bold text-ink">Riwayat Revisi ({{ $revisions->count() }})</h2>
+                                <span class="text-[11px] text-ink-muted">Maks. 10 versi</span>
+                            </div>
+                            <ul class="divide-y divide-hairline/70 text-xs">
+                                @foreach ($revisions as $rev)
+                                    <li wire:key="page-rev-{{ $rev->id }}" class="flex items-start justify-between gap-2 py-2.5">
+                                        <div class="min-w-0">
+                                            <p class="truncate font-semibold text-ink">{{ $rev->title }}</p>
+                                            <p class="mt-0.5 text-[11px] text-ink-muted">
+                                                {{ $rev->created_at?->format('d M Y, H:i') }} &middot; {{ $rev->creator?->name ?? 'Sistem' }}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            wire:click="restoreRevision({{ $rev->id }})"
+                                            wire:confirm="Pulihkan isi halaman ke versi revisi ini? Versi saat ini akan disimpan otomatis sebagai revisi baru."
+                                            class="shrink-0 cursor-pointer rounded-md border border-hairline bg-white px-2.5 py-1 text-[11px] font-semibold text-primary hover:border-primary hover:bg-primary-soft"
+                                        >
+                                            Pulihkan
+                                        </button>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
                 </aside>
             </form>
         </div>
@@ -410,7 +439,7 @@
 
             <div class="studio-card overflow-hidden">
                 <div class="studio-tabs px-4 pt-2 sm:px-6" role="tablist" aria-label="Filter bagian halaman">
-                    @foreach (['' => 'Semua Bagian', 'profil' => 'Profil', 'layanan-hukum' => 'Layanan Hukum', 'transparansi' => 'Transparansi & SAKIP', 'layanan-publik' => 'Layanan Publik & PPID'] as $secKey => $secLabel)
+                    @foreach (['' => 'Semua Bagian', 'profil' => 'Profil', 'layanan-hukum' => 'Layanan Hukum', 'transparansi' => 'Transparansi & SAKIP', 'layanan-publik' => 'Layanan Publik & PPID', 'trashed' => 'Tempat Sampah ('.$trashedCount.')'] as $secKey => $secLabel)
                         <button
                             type="button"
                             role="tab"
@@ -465,15 +494,26 @@
                                     <p class="mt-0.5 text-xs text-ink-muted">{{ (int) ($pg->blocks_count ?? (is_array($pg->blocks) ? count($pg->blocks) : 0)) }} blok konten</p>
                                 </div>
                                 <div class="grid grid-cols-3 gap-2">
-                                    <button type="button" wire:click="edit({{ $pg->id }})" x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-primary bg-white px-3 text-xs font-semibold text-primary hover:bg-primary-soft">
-                                        Ubah
-                                    </button>
-                                    <a href="{{ route('public.page', ['slug' => $pg->slug]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-hairline bg-white px-3 text-xs font-semibold text-ink hover:bg-mist">
-                                        Lihat
-                                    </a>
-                                    <button type="button" wire:click="delete({{ $pg->id }})" wire:confirm="Hapus halaman ini?" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50">
-                                        Hapus
-                                    </button>
+                                    @if ($isTrashedView)
+                                        <button type="button" wire:click="restore({{ $pg->id }})" class="col-span-2 inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-primary bg-primary-soft px-3 text-xs font-semibold text-primary hover:bg-primary hover:text-white">
+                                            Pulihkan
+                                        </button>
+                                        @if ($canForceDelete)
+                                            <button type="button" wire:click="forceDelete({{ $pg->id }})" wire:confirm="Hapus permanen halaman ini? Tindakan tidak dapat dibatalkan." class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50">
+                                                Hapus Permanen
+                                            </button>
+                                        @endif
+                                    @else
+                                        <button type="button" wire:click="edit({{ $pg->id }})" x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-primary bg-white px-3 text-xs font-semibold text-primary hover:bg-primary-soft">
+                                            Ubah
+                                        </button>
+                                        <a href="{{ route('public.page', ['slug' => $pg->slug]) }}{{ ! $pg->is_published ? '?preview=1' : '' }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-hairline bg-white px-3 text-xs font-semibold text-ink hover:bg-mist">
+                                            {{ $pg->is_published ? 'Lihat' : 'Pratinjau' }}
+                                        </a>
+                                        <button type="button" wire:click="delete({{ $pg->id }})" wire:confirm="Pindahkan halaman ini ke Tempat Sampah?" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 hover:bg-red-50">
+                                            Hapus
+                                        </button>
+                                    @endif
                                 </div>
                             </li>
                         @endforeach
@@ -524,15 +564,26 @@
                                         </td>
                                         <td class="whitespace-nowrap py-4 pr-6 pl-3 text-right align-middle">
                                             <div class="inline-flex items-center gap-1.5">
-                                                <a href="{{ route('public.page', ['slug' => $pg->slug]) }}" target="_blank" rel="noopener noreferrer" class="inline-flex h-8 items-center rounded-lg border border-hairline bg-white px-2.5 text-xs font-semibold text-ink-body hover:border-primary hover:text-primary">
-                                                    Lihat
-                                                </a>
-                                                <button type="button" wire:click="edit({{ $pg->id }})" x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })" class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-hairline bg-white px-3 text-xs font-semibold text-ink hover:border-primary hover:bg-primary-soft hover:text-primary">
-                                                    Ubah
-                                                </button>
-                                                <button type="button" wire:click="delete({{ $pg->id }})" wire:confirm="Hapus halaman ini?" class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50">
-                                                    Hapus
-                                                </button>
+                                                @if ($isTrashedView)
+                                                    <button type="button" wire:click="restore({{ $pg->id }})" class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-primary bg-primary-soft px-3 text-xs font-semibold text-primary hover:bg-primary hover:text-white">
+                                                        Pulihkan
+                                                    </button>
+                                                    @if ($canForceDelete)
+                                                        <button type="button" wire:click="forceDelete({{ $pg->id }})" wire:confirm="Hapus permanen halaman ini? Tindakan tidak dapat dibatalkan." class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50">
+                                                            Hapus Permanen
+                                                        </button>
+                                                    @endif
+                                                @else
+                                                    <a href="{{ route('public.page', ['slug' => $pg->slug]) }}{{ ! $pg->is_published ? '?preview=1' : '' }}" target="_blank" rel="noopener noreferrer" class="inline-flex h-8 items-center rounded-lg border border-hairline bg-white px-2.5 text-xs font-semibold text-ink-body hover:border-primary hover:text-primary">
+                                                        {{ $pg->is_published ? 'Lihat' : 'Pratinjau' }}
+                                                    </a>
+                                                    <button type="button" wire:click="edit({{ $pg->id }})" x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })" class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-hairline bg-white px-3 text-xs font-semibold text-ink hover:border-primary hover:bg-primary-soft hover:text-primary">
+                                                        Ubah
+                                                    </button>
+                                                    <button type="button" wire:click="delete({{ $pg->id }})" wire:confirm="Pindahkan halaman ini ke Tempat Sampah?" class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50">
+                                                        Hapus
+                                                    </button>
+                                                @endif
                                             </div>
                                         </td>
                                     </tr>
