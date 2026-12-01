@@ -227,6 +227,46 @@
                     </flux:field>
                 </div>
 
+                <!-- Integrasi SIPETA (Sinkronisasi View 14 Kategori) -->
+                <div class="space-y-3 rounded-xl border border-emerald-200 bg-primary-soft/60 p-4">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                            <p class="text-sm font-bold text-primary-deep">Integrasi Portal SIPETA (Otomatis 14 Kategori Dokumen)</p>
+                            <p class="mt-0.5 text-xs text-ink-body">
+                                Mengambil langsung daftar dokumen dari view aktif SIPETA (<code class="font-mono">/home/cariData</code>) untuk 14 kategori (LHKPN, CALK, DIPA, Neraca, RKAK-L, LRA, BMN, LKjIP, dll.) ke tabel Dokumen lokal tanpa menyentuh unggahan manual admin.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            wire:click="syncSipetaNow"
+                            wire:loading.attr="disabled"
+                            wire:target="syncSipetaNow"
+                            class="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
+                        >
+                            <span wire:loading.remove wire:target="syncSipetaNow">Sinkronkan Dokumen SIPETA</span>
+                            <span wire:loading wire:target="syncSipetaNow">Menyinkronkan SIPETA...</span>
+                        </button>
+                    </div>
+
+                    <div class="grid gap-3 sm:grid-cols-12 sm:items-end">
+                        <div class="sm:col-span-8">
+                            <flux:field>
+                                <flux:label for="ext_sipeta">URL Dasar Portal SIPETA</flux:label>
+                                <flux:input id="ext_sipeta" type="url" wire:model="sipeta_base_url" placeholder="https://sipeta.pa-gorontalo.go.id" class="font-mono" />
+                                <flux:error name="sipeta_base_url" />
+                            </flux:field>
+                        </div>
+                        <div class="sm:col-span-4">
+                            <div class="rounded-lg border border-hairline bg-white px-3 py-2 text-xs">
+                                <p class="font-mono text-[10px] font-bold text-ink-muted uppercase">Sinkronisasi Terakhir</p>
+                                <p class="mt-0.5 font-mono font-semibold text-primary-deep">
+                                    {{ $sipeta_last_synced_label ?: 'Belum pernah disinkronkan' }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 @if ($satker)
                     <div class="space-y-3 rounded-xl border border-emerald-200 bg-primary-soft p-4 text-xs">
                         <div>
@@ -354,8 +394,8 @@
 
                 <div class="space-y-3 rounded-xl border border-emerald-200 bg-primary-soft p-4">
                     <div>
-                        <p class="text-sm font-bold text-primary-deep">Access CCTV Online (ACO) Badilag</p>
-                        <p class="mt-0.5 text-xs text-ink-body">Tampil sebagai kartu tautan ringan tanpa live streaming berat di beranda agar waktu muat tetap di bawah 5 detik.</p>
+                        <p class="text-sm font-bold text-primary-deep">Access CCTV Online (ACO) Badilag (Melayang di Browser)</p>
+                        <p class="mt-0.5 text-xs text-ink-body">Tampil sebagai pemutar melayang di pojok kanan bawah browser yang dapat digeser, diperkecil, dan ditutup. Siaran hanya dimuat saat diklik sehingga waktu muat awal beranda tetap cepat (&lt; 5 detik), serta otomatis menyediakan tombol buka langsung bila portal ACO memblokir embed.</p>
                     </div>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <flux:field>
@@ -368,7 +408,24 @@
                             <flux:input id="ext_cctv_label" wire:model="cctv_aco_label" placeholder="Access CCTV Online (ACO)" />
                             <flux:error name="cctv_aco_label" />
                         </flux:field>
+                        <flux:field class="sm:col-span-2">
+                            <flux:label for="ext_cctv_stream">URL Siaran Langsung Embed / YouTube Live (Opsional)</flux:label>
+                            <flux:input id="ext_cctv_stream" type="url" wire:model="cctv_stream_url" placeholder="https://www.youtube.com/watch?v=... atau URL stream satker yang mengizinkan iframe" class="font-mono" />
+                            <p class="mt-1 text-xs text-ink-muted">Isi kolom opsional ini jika satker memiliki siaran langsung sendiri (YouTube Live / HLS player) agar tampil langsung di dalam pemutar mini melayang.</p>
+                            <flux:error name="cctv_stream_url" />
+                        </flux:field>
                     </div>
+                    @if ($cctv_aco_url !== '' || $cctv_stream_url !== '')
+                        <div class="rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs text-ink-body">
+                            @if ($cctv_stream_url !== '')
+                                <strong class="text-primary-deep">Status Pemutar:</strong> Pemutar mini inline aktif menggunakan URL Siaran Langsung satker.
+                            @elseif ($cctv_aco_embeddable)
+                                <strong class="text-primary-deep">Status Pemutar:</strong> Tautan ACO mendukung tampilan embed langsung.
+                            @else
+                                <strong class="text-primary-deep">Status Pemutar:</strong> Portal ACO menerapkan kebijakan keamanan jendela penuh (<code class="font-mono">X-Frame-Options</code>). Pengunjung desktop dapat membuka jendela mini melayang 1-klik, sedangkan pengunjung ponsel diarahkan ke portal ACO resmi tanpa pesan error.
+                            @endif
+                        </div>
+                    @endif
                 </div>
 
                 <div class="border-t border-hairline pt-4">
@@ -399,6 +456,58 @@
                             <flux:input id="soc_x" type="url" wire:model="social_x_url" placeholder="https://x.com/..." />
                             <flux:error name="social_x_url" />
                         </flux:field>
+                    </div>
+                </div>
+
+                <div class="space-y-3 border-t border-hairline pt-4">
+                    <div>
+                        <p class="text-sm font-bold text-ink">Logo Portal Layanan Elektronik (Beranda)</p>
+                        <p class="mt-0.5 text-xs text-ink-muted">Unggah logo resmi (PNG/WebP/JPG, maks. 1 MB) untuk mengganti emblem bawaan pada 6 kartu Portal Layanan Elektronik di beranda.</p>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($portalLogoSlots as $slotKey => $slotLabel)
+                            <div wire:key="portal-logo-{{ $slotKey }}" class="flex flex-col justify-between gap-2.5 rounded-xl border border-hairline bg-mist p-3.5">
+                                <div class="flex items-center gap-3">
+                                    @if (! empty($existingPortalLogos[$slotKey]))
+                                        <img
+                                            src="{{ asset('storage/' . $existingPortalLogos[$slotKey]) }}"
+                                            alt="Logo {{ $slotLabel }}"
+                                            width="40"
+                                            height="40"
+                                            class="size-10 shrink-0 rounded-lg border border-hairline bg-white object-contain p-1"
+                                        />
+                                    @else
+                                        <div class="flex size-10 shrink-0 items-center justify-center rounded-lg border border-dashed border-hairline bg-white font-mono text-[10px] font-bold text-ink-muted uppercase">
+                                            Logo
+                                        </div>
+                                    @endif
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate text-xs font-bold text-ink">{{ $slotLabel }}</p>
+                                        <p class="text-[11px] text-ink-muted">{{ ! empty($existingPortalLogos[$slotKey]) ? 'Logo kustom aktif' : 'Emblem bawaan' }}</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input
+                                        id="portal_logo_{{ $slotKey }}"
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/webp"
+                                        wire:model="portalLogoUploads.{{ $slotKey }}"
+                                        aria-label="Unggah logo {{ $slotLabel }}"
+                                        class="block min-w-0 flex-1 text-[11px] text-ink-muted file:mr-2 file:cursor-pointer file:rounded-md file:border file:border-hairline file:bg-white file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-primary hover:file:bg-primary-soft"
+                                    />
+                                    @if (! empty($existingPortalLogos[$slotKey]))
+                                        <button
+                                            type="button"
+                                            wire:click="removePortalLogo('{{ $slotKey }}')"
+                                            class="inline-flex min-h-8 shrink-0 cursor-pointer items-center rounded-md border border-red-200 bg-white px-2 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                                        >
+                                            Reset
+                                        </button>
+                                    @endif
+                                </div>
+                                <flux:error name="portalLogoUploads.{{ $slotKey }}" />
+                            </div>
+                        @endforeach
                     </div>
                 </div>
 
@@ -455,6 +564,43 @@
                                                 <flux:input id="rl_url_{{ $rIdx }}" type="url" wire:model="related_links.{{ $rIdx }}.url" placeholder="https://www.mahkamahagung.go.id" class="font-mono" />
                                                 <flux:error name="related_links.{{ $rIdx }}.url" />
                                             </flux:field>
+                                        </div>
+                                        <div class="sm:col-span-12">
+                                            <div class="flex flex-wrap items-center gap-3 rounded-lg border border-hairline bg-white px-3 py-2">
+                                                @if (! empty($rItem['logo_path']))
+                                                    <img
+                                                        src="{{ asset('storage/' . $rItem['logo_path']) }}"
+                                                        alt="Logo {{ $rItem['title'] ?: 'Instansi' }}"
+                                                        width="32"
+                                                        height="32"
+                                                        class="size-8 shrink-0 rounded-md border border-hairline bg-white object-contain p-0.5"
+                                                    />
+                                                @else
+                                                    <div class="flex size-8 shrink-0 items-center justify-center rounded-md border border-dashed border-hairline bg-mist font-mono text-[9px] font-bold text-ink-muted">
+                                                        LOGO
+                                                    </div>
+                                                @endif
+                                                <div class="min-w-0 flex-1">
+                                                    <label for="rl_logo_{{ $rIdx }}" class="block text-[11px] font-semibold text-ink">Logo instansi (opsional, PNG/WebP/JPG maks. 1 MB)</label>
+                                                    <input
+                                                        id="rl_logo_{{ $rIdx }}"
+                                                        type="file"
+                                                        accept="image/png,image/jpeg,image/webp"
+                                                        wire:model="relatedLinkLogoUploads.{{ $rIdx }}"
+                                                        class="mt-1 block w-full text-[11px] text-ink-muted file:mr-2 file:cursor-pointer file:rounded-md file:border file:border-hairline file:bg-mist file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-primary hover:file:bg-primary-soft"
+                                                    />
+                                                    <flux:error name="relatedLinkLogoUploads.{{ $rIdx }}" />
+                                                </div>
+                                                @if (! empty($rItem['logo_path']))
+                                                    <button
+                                                        type="button"
+                                                        wire:click="removeRelatedLinkLogo({{ $rIdx }})"
+                                                        class="inline-flex min-h-8 shrink-0 cursor-pointer items-center rounded-md border border-red-200 bg-white px-2.5 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                                                    >
+                                                        Hapus Logo
+                                                    </button>
+                                                @endif
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

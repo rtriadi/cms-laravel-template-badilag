@@ -70,8 +70,12 @@
                     @foreach ($documents as $doc)
                         <li wire:key="doc-{{ $doc->id }}" class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                             <div class="flex min-w-0 flex-1 items-start gap-3">
-                                <span class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-red-50 font-mono text-[11px] font-bold text-red-700" aria-hidden="true">
-                                    PDF
+                                <span @class([
+                                    'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold',
+                                    'bg-red-50 text-red-700' => (bool) $doc->file_path,
+                                    'bg-primary-soft text-primary' => ! $doc->file_path,
+                                ]) aria-hidden="true">
+                                    {{ $doc->file_path ? 'PDF' : 'URL' }}
                                 </span>
                                 <div class="min-w-0 flex-1">
                                     <p class="text-sm font-semibold text-ink">{{ $doc->title }}</p>
@@ -79,6 +83,9 @@
                                         <span class="rounded bg-primary-soft px-2 py-0.5 font-mono font-semibold text-primary">
                                             {{ $doc->year }}@if($doc->month)/{{ str_pad((string) $doc->month, 2, '0', STR_PAD_LEFT) }}@endif
                                         </span>
+                                        @if ($doc->external_source === 'sipeta')
+                                            <span class="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10.5px] font-bold text-emerald-800 uppercase">SIPETA</span>
+                                        @endif
                                         @if ($doc->status_label)
                                             <span class="rounded bg-[#fff4e0] px-2 py-0.5 font-semibold text-[#8a4b00]">{{ $doc->status_label }}</span>
                                         @endif
