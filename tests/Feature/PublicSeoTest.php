@@ -257,3 +257,74 @@ it('serves stateless cacheable sitemap.xml with stable lastmod, hides custom ADM
 
     expect((int) PageVisit::query()->where('path', '/aksesibilitas')->sum('visits_count'))->toBe(2);
 });
+
+it('serves stateless cacheable llms.txt with valid markdown heading, links, and tingkat-filtered pages', function (): void {
+    seedSeoPortal();
+
+    Page::factory()->create([
+        'title' => 'Halaman Khusus Banding LLM',
+        'slug' => 'profil/khusus-banding-llm',
+        'tingkat_scope' => 'banding',
+        'is_published' => true,
+    ]);
+
+    $response = $this->get('/llms.txt');
+    $response->assertOk();
+
+    $body = (string) $response->getContent();
+    expect(str_contains((string) $response->headers->get('Content-Type'), 'text/markdown'))->toBeTrue()
+        ->and((string) $response->headers->get('Cache-Control'))->toContain('public')
+        ->and($response->headers->getCookies())->toBeEmpty()
+        ->and(mb_strlen($body))->toBeGreaterThanOrEqual(50)
+        ->and($body)->toStartWith('# Pengadilan Agama Gorontalo')
+        ->and($body)->toContain('[Beranda Portal]('.route('home').')')
+        ->and($body)->toContain('/halaman/layanan-hukum/hak-pencari-keadilan')
+        ->and($body)->not->toContain('/halaman/profil/khusus-banding-llm');
+});
+
+it('trims redundant HTML indentation, gzip-compresses public responses when accepted, and keeps valid WCAG DOM semantics', function (): void {
+    seedSeoPortal();
+
+    for ($i = 1; $i <= 12; $i++) {
+        Post::factory()->create([
+            'title' => "Berita Aksesibilitas {$i}",
+            'slug' => "berita-aksesibilitas-{$i}",
+            'category' => 'berita',
+            'is_published' => true,
+            'published_at' => now()->subDays($i),
+        ]);
+    }
+
+    // Plain request (no Accept-Encoding: gzip) receives trimmed uncompressed HTML
+    $plain = $this->get(route('home'));
+    $plain->assertOk();
+    $html = (string) $plain->getContent();
+    expect($plain->headers->get('Content-Encoding'))->toBeNull()
+        ->and($html)->not->toMatch('/\n {16,}/')
+        // Valid <dl> without nested div > div wrapper
+        ->and($html)->not->toMatch('/<dl[^>]*>\s*<div[^>]*>\s*<div[^>]*>\s*<dt/s');
+
+    // /status-sistem <dl> elements must only contain dt/dd inside direct div wrappers (no <p> inside any <dl>)
+    $statusHtml = (string) $this->get(route('public.system-status'))->assertOk()->getContent();
+    preg_match_all('/<dl\b[^>]*>(.*?)<\/dl>/s', $statusHtml, $dlMatches);
+    expect($dlMatches[1])->not->toBeEmpty();
+    foreach ($dlMatches[1] as $dlInner) {
+        expect($dlInner)->toContain('<dt')
+            ->and($dlInner)->not->toMatch('/<p\b/i');
+    }
+
+    // Disabled pagination span must carry a valid role before aria-label
+    $postsHtml = (string) $this->get(route('public.posts'))->assertOk()->getContent();
+    expect($postsHtml)->toContain('role="link" aria-disabled="true" aria-label="Halaman sebelumnya"');
+
+    // Request with Accept-Encoding: gzip returns valid gzip payload with Vary: Accept-Encoding
+    $gzipped = $this->withHeaders(['Accept-Encoding' => 'gzip, deflate, br'])->get(route('home'));
+    $gzipped->assertOk();
+    expect($gzipped->headers->get('Content-Encoding'))->toBe('gzip')
+        ->and((string) $gzipped->headers->get('Vary'))->toContain('Accept-Encoding');
+
+    $decoded = @gzdecode((string) $gzipped->getContent());
+    expect($decoded)->toBeString()
+        ->and($decoded)->toContain('Pengadilan Agama Gorontalo')
+        ->and(strlen((string) $gzipped->getContent()))->toBeLessThan(strlen($html));
+});
