@@ -573,6 +573,7 @@ Sebelum jadwal pengawasan reguler PTA atau Badan Pengawasan MA RI, pastikan selu
 | `/peta-situs` | Peta situs HTML terstruktur untuk pengunjung awam dan penilai tautan |
 | `/sitemap.xml` | Peta situs XML dinamis otomatis bagi Google Search Console dan mesin pencari |
 | `/robots.txt` | Aturan perayapan bot mesin pencari dinamis yang melindungi jalur `/panel-admin` |
+| `/llms.txt` | Ringkasan Markdown terstruktur portal untuk agen AI (*Agentic Browsing*) |
 
 ### 8.2 Fitur Widget Aksesibilitas Ramah Disabilitas
 

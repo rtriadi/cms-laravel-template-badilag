@@ -40,7 +40,7 @@
 | **Dasar Regulasi** | SK Dirjen Badilag No. 2722/DJA/SK.TI1/X/2026 (SINOVA 40 kriteria), SK KMA No. 2-144/KMA/SK/VIII/2022 (PPID), dan Pedoman Pengawasan PTA/Bawas |
 | **Target Instansi** | Pengadilan Agama (`PA`), Pengadilan Tinggi Agama (`PTA`), Mahkamah Syar'iyah (`MS`), dan Mahkamah Syar'iyah Aceh (`MS_ACEH`) |
 | **Identitas Warna** | Hijau Utama `#056e4f`, Obsidian `#063b2b`, & Aksen Emas `#ff9900` (teks gelap demi kontras WCAG 2.2 AA) |
-| **Stack Utama** | PHP 8.5 (minimal 8.3, disarankan 8.4/8.5 non-EOL), Laravel 13, Livewire 4, Flux UI Free, Tailwind CSS v4, TinyMCE 8 GPL (self-hosted), Laravel Fortify (wajib 2FA TOTP), Pest 4 (`170` pengujian otomatis) |
+| **Stack Utama** | PHP 8.5 (minimal 8.3, disarankan 8.4/8.5 non-EOL), Laravel 13, Livewire 4, Flux UI Free, Tailwind CSS v4, TinyMCE 8 GPL (self-hosted), Laravel Fortify (wajib 2FA TOTP), Pest 4 (`180` pengujian otomatis) |
 
 ---
 
@@ -55,8 +55,8 @@
   - **SIMTEPA Native (`SimtepaJsonService`):** Mengolah **Bagan Struktur Organisasi Perma 7/2015** (`/share/struktur_organisasi/{token}`) menjadi bagan hierarki native responsif (Ketua -> Wakil Ketua & Majelis Hakim -> 2 pilar Kepaniteraan & Kesekretariatan lengkap dengan mode Layar Penuh) serta **Direktori Pejabat & Pegawai 7 Tab** dari endpoint JSON resmi SIMTEPA tanpa ekspos data pribadi (NIP/tanggal lahir), dilengkapi fallback cadangan lokal.
   - **SIPETA View Parser & Sinkronisasi Dokumen (`SipetaViewService` + `SipetaSyncService`):** Mendeteksi otomatis blok portal yang mengarah ke `https://sipeta.*/informasi/{1..14}` (RKAK-L, DIPA, LRA, CALK, Neraca, LHKPN, LHKASN, BMN, PNBP, LKjIP, dll.) dan menampilkan tabel dokumen interaktif berfilter Tahun/Bulan/Semester langsung dari view aktif `/home/cariData`, plus sinkronisasi harian otomatis (`cms:sync-sipeta`) maupun tombol manual di Pengaturan Satker ke tabel `documents` lokal tanpa menyentuh unggahan manual admin.
 - **Aksesibilitas WCAG 2.2 AA & Ramah Cetak:** Widget aksesibilitas bawaan (pembaca suara TTS Bahasa Indonesia `id-ID`, kontras tinggi, perbesar teks hingga 200%, skala abu-abu, garis bawah tautan, navigasi keyboard) serta stylesheet cetak bersih (`@media print`) untuk Jadwal Sidang, Berita, Pengumuman, dan Dokumen.
-- **SEO Publik Siap Indeks Google & WhatsApp:** Canonical URL, Open Graph (`og:*`), Twitter Card, Favicon dinamis, Structured Data JSON-LD (`Courthouse` + `GovernmentOrganization`, `WebSite` + `SearchAction`, `BreadcrumbList`, `NewsArticle`), `/sitemap.xml` sesuai tingkat peradilan, `/robots.txt` dinamis, dan Redirect 301 otomatis saat slug halaman diubah.
-- **Optimasi Kecepatan:** Bundel CSS & JS publik ramping terpisah (bebas chunk berat 3D/GSAP), konversi gambar upload otomatis ke **WebP** via PHP GD, indeks `FULLTEXT` MySQL/MariaDB untuk `/cari`, deduplikasi DOM menu navigasi mobile, caching menu, beranda, redirect per-path, daftar halaman serumpun, dan sidebar publikasi otomatis.
+- **SEO Publik & Agentic Browsing Siap Indeks:** Canonical URL, Open Graph (`og:*`), Twitter Card, Favicon dinamis, Structured Data JSON-LD (`Courthouse` + `GovernmentOrganization`, `WebSite` + `SearchAction`, `BreadcrumbList`, `NewsArticle`), `/sitemap.xml` sesuai tingkat peradilan, `/robots.txt` dinamis, `/llms.txt` berformat Markdown terstruktur untuk agen AI, dan Redirect 301 otomatis saat slug halaman diubah.
+- **Optimasi Kecepatan:** Bundel CSS publik terisolasi (`source(none)`, bebas kelas admin/chunk berat 3D/GSAP), middleware `OptimizePublicResponseMiddleware` (pemangkasan indentasi HTML + kompresi Gzip otomatis + dukungan Brotli di `public/.htaccess`), konversi gambar upload otomatis ke **WebP** responsif (termasuk varian `96w` logo & `240w` thumbnail), bebas *forced reflow* JS, *stale-while-revalidate* non-blocking untuk jadwal SIPP beranda, indeks `FULLTEXT` MySQL/MariaDB untuk `/cari`, deduplikasi DOM menu navigasi mobile, serta caching + memoization in-request untuk menu, beranda, dimensi gambar, redirect per-path, daftar halaman serumpun, dan sidebar publikasi.
 
 ### Panel Admin CMS (`/panel-admin` · Admin v4 Clean Civic Workspace)
 - **Ruang Kerja Responsif 3 Rentang Layar & Dashboard Prioritas Tugas:** Sidebar Obsidian (`#022c20`) berpita emas 3px dengan 5 kelompok menu bahasa sehari-hari, seluruh dropdown backend memakai **Searchable Combobox Select** (`<x-admin.select>`) yang mudah dicari dan ramah layar sentuh, serta menyesuaikan otomatis di Desktop (`264px` / ciutkan ke rail `68px`), Tablet (`68px` icon rail), dan Mobile (laci geser dengan tombol berlabel `Menu`, target sentuh `>= 44px`, serta kartu bertumpuk bebas scroll horizontal). Dashboard langsung menampilkan daftar **Perlu tindakan Anda**, kesiapan 3 aspek SINOVA, 4 pintasan **Mulai cepat**, dan **Draf Cepat Publikasi**.
@@ -251,8 +251,8 @@ php artisan optimize
      ```
 3. Pastikan izin folder `storage/` dan `bootstrap/cache/` bernilai `775` (atau `755` sesuai konfigurasi suPHP/LiteSpeed hosting).
 
-### Langkah 7: Verifikasi `.htaccess` (Kompresi Gzip & Cache Aset Statis)
-File `public/.htaccess` bawaan repositori sudah menyertakan aturan kompresi Gzip (`mod_deflate`), cache aset jangka panjang (`mod_expires`), dan header `Cache-Control: public, max-age=31536000, immutable` untuk aset statis, serta pemblokiran eksekusi PHP di dalam `storage/`. Pastikan file `public/.htaccess` (atau `public_html/.htaccess`) ikut terunggah utuh tanpa tertimpa bawaan hosting.
+### Langkah 7: Verifikasi `.htaccess` (Kompresi Brotli/Gzip & Cache Aset Statis)
+File `public/.htaccess` bawaan repositori sudah menyertakan aturan kompresi Brotli (`mod_brotli`) dan Gzip (`mod_deflate`) dengan `Vary: Accept-Encoding`, cache aset jangka panjang (`mod_expires`), dan header `Cache-Control: public, max-age=31536000, immutable` untuk aset statis, serta pemblokiran eksekusi PHP di dalam `storage/`. Selain itu, middleware `OptimizePublicResponseMiddleware` otomatis memangkas indentasi HTML berlebih dan menyediakan fallback kompresi Gzip pada respons publik bila peladen belum mengompresi output PHP. Pastikan file `public/.htaccess` (atau `public_html/.htaccess`) ikut terunggah utuh tanpa tertimpa bawaan hosting.
 
 Buka `https://pa-contoh.go.id` di browser dan lanjutkan ke bagian [7. Setup Awal Aplikasi](#7-setup-awal-aplikasi--login-admin).
 
@@ -522,6 +522,7 @@ Ketika tombol **Selesai** ditekan, sistem otomatis:
 | `/aksesibilitas` | Pernyataan dan panduan fitur aksesibilitas WCAG 2.2 AA |
 | `/peta-situs` & `/sitemap.xml` | Peta situs HTML untuk pengunjung & XML untuk mesin pencari |
 | `/robots.txt` | Aturan perayapan bot mesin pencari dinamis |
+| `/llms.txt` | Ringkasan Markdown terstruktur portal untuk agen AI (*Agentic Browsing*) |
 
 **6 Peran Standar (`spatie/laravel-permission`):**
 - `super_admin` (akses penuh + perubahan tingkat peradilan + manajemen pengguna + impor kriteria)
