@@ -55,7 +55,7 @@ class OptimizeExistingMediaCommand extends Command
                     $totalAfter += $res['after_bytes'];
                     $this->line(sprintf('[Satker Logo] %s -> %s (%.1f KB -> %.1f KB)', $oldLogo, $res['path'], $res['before_bytes'] / 1024, $res['after_bytes'] / 1024));
                 }
-                $optimizer->generateVariants($setting->logo_path, [128], 86);
+                $optimizer->generateVariants($setting->logo_path, [96, 128], 80);
             }
 
             if ($dirty) {
@@ -86,7 +86,7 @@ class OptimizeExistingMediaCommand extends Command
                 $totalAfter += $res['after_bytes'];
                 $this->line(sprintf('[Post #%d] %s -> %s (%.1f KB -> %.1f KB)', $post->id, $oldPath, $res['path'], $res['before_bytes'] / 1024, $res['after_bytes'] / 1024));
             }
-            $optimizer->generateVariants((string) $post->featured_image_path, [400, 720], 80);
+            $optimizer->generateVariants((string) $post->featured_image_path, [240, 400, 720], 80);
         }
 
         if ($optimizedCount === 0) {

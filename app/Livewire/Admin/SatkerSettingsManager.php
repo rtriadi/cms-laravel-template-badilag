@@ -320,7 +320,7 @@ class SatkerSettingsManager extends Component
         $oldLogoPath = $setting->logo_path;
         $logoPath = $oldLogoPath;
         if ($this->logo !== null) {
-            $logoPath = $optimizer->storeOptimized($this->logo, 'satker', 512, 88, 'public', [128]);
+            $logoPath = $optimizer->storeOptimized($this->logo, 'satker', 512, 82, 'public', [96, 128]);
         }
 
         $oldFotoPath = $setting->foto_gedung_path;

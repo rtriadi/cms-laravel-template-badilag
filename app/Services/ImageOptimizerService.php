@@ -45,9 +45,17 @@ class ImageOptimizerService
      */
     private static array $responsiveMemo = [];
 
+    /**
+     * In-request memoization cache for natural image dimensions to avoid repeated cache/stat lookups.
+     *
+     * @var array<string, array{width: int, height: int}|null>
+     */
+    private static array $dimensionsMemo = [];
+
     public static function clearMemo(): void
     {
         self::$responsiveMemo = [];
+        self::$dimensionsMemo = [];
     }
 
     /**
@@ -279,15 +287,19 @@ class ImageOptimizerService
             return null;
         }
 
+        if (array_key_exists($clean, self::$dimensionsMemo)) {
+            return self::$dimensionsMemo[$clean];
+        }
+
         $fullPath = storage_path('app/public'.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $clean));
         if (! is_file($fullPath)) {
-            return null;
+            return self::$dimensionsMemo[$clean] = null;
         }
 
         $cacheKey = 'img_dims.'.md5($clean.'|'.(string) @filemtime($fullPath));
         $cached = Cache::get($cacheKey);
         if (is_array($cached) && isset($cached['width'], $cached['height'])) {
-            return [
+            return self::$dimensionsMemo[$clean] = [
                 'width' => (int) $cached['width'],
                 'height' => (int) $cached['height'],
             ];
@@ -295,7 +307,7 @@ class ImageOptimizerService
 
         $info = @getimagesize($fullPath);
         if (! is_array($info) || (int) $info[0] <= 0 || (int) $info[1] <= 0) {
-            return null;
+            return self::$dimensionsMemo[$clean] = null;
         }
 
         $dims = [
@@ -305,7 +317,7 @@ class ImageOptimizerService
 
         Cache::put($cacheKey, $dims, 3600);
 
-        return $dims;
+        return self::$dimensionsMemo[$clean] = $dims;
     }
 
     /**

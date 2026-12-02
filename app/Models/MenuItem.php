@@ -57,9 +57,13 @@ class MenuItem extends Model
 
     public static function flushPublicCache(): void
     {
-        Cache::forget('public_menus.pertama');
-        Cache::forget('public_menus.banding');
-        Cache::forget('public_menus.all');
+        foreach (['pertama', 'banding', 'all'] as $scope) {
+            $cacheKey = 'public_menus.'.$scope;
+            Cache::forget($cacheKey);
+            if (app()->bound($cacheKey)) {
+                app()->forgetInstance($cacheKey);
+            }
+        }
     }
 
     /**
@@ -71,6 +75,12 @@ class MenuItem extends Model
     public static function cachedPublicMenus(string $activeTingkat): array
     {
         $cacheKey = 'public_menus.'.$activeTingkat;
+        if (app()->bound($cacheKey)) {
+            $memo = app()->make($cacheKey);
+            if (is_array($memo) && isset($memo['header'], $memo['footer'], $memo['shortcut'])) {
+                return $memo;
+            }
+        }
         $raw = Cache::get($cacheKey);
 
         if (! is_array($raw) || ! isset($raw['header'], $raw['footer'], $raw['shortcut'])) {
@@ -135,11 +145,15 @@ class MenuItem extends Model
             Cache::forever($cacheKey, $raw);
         }
 
-        return [
+        $hydrated = [
             'header' => new Collection(array_map([self::class, 'hydrateMenuNode'], $raw['header'])),
             'footer' => new Collection(array_map([self::class, 'hydrateMenuNode'], $raw['footer'])),
             'shortcut' => new Collection(array_map([self::class, 'hydrateMenuNode'], $raw['shortcut'])),
         ];
+
+        app()->instance($cacheKey, $hydrated);
+
+        return $hydrated;
     }
 
     /**

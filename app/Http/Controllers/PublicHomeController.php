@@ -38,7 +38,7 @@ class PublicHomeController extends Controller
                 ->whereDate('tanggal_sidang', '>=', now()->toDateString())
                 ->orderBy('tanggal_sidang')
                 ->orderBy('id')
-                ->limit(25)
+                ->limit(20)
                 ->get();
 
             $hasUpcomingSchedules = $upcomingSchedules->isNotEmpty();
@@ -48,7 +48,7 @@ class PublicHomeController extends Controller
                     ->select(['id', 'tanggal_sidang', 'nomor_perkara', 'ruang_sidang', 'agenda'])
                     ->orderByDesc('tanggal_sidang')
                     ->orderByDesc('id')
-                    ->limit(25)
+                    ->limit(20)
                     ->get();
 
             $cached = [
@@ -232,7 +232,7 @@ class PublicHomeController extends Controller
         $liveSippSchedules = [];
         $liveSippSchedulesTotal = 0;
         if ($satker !== null && filled($satker->sipp_url)) {
-            $sippFeed = app(SippWebFeedService::class)->fetchSchedules($satker->sipp_url, 1, 2);
+            $sippFeed = app(SippWebFeedService::class)->fetchSchedules($satker->sipp_url, 1, 2, true);
             if (is_array($sippFeed) && ! empty($sippFeed['items'])) {
                 $liveSippSchedulesTotal = count($sippFeed['items']);
                 $liveSippSchedules = array_map(
@@ -240,7 +240,7 @@ class PublicHomeController extends Controller
                         ...$item,
                         ...$this->extractScheduleDateBadge((string) ($item['tanggal_sidang'] ?? '')),
                     ],
-                    array_slice($sippFeed['items'], 0, 50)
+                    array_slice($sippFeed['items'], 0, 20)
                 );
             }
         }

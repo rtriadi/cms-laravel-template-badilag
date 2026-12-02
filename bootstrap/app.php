@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureSetupCompletedMiddleware;
 use App\Http\Middleware\EnsureTwoFactorConfirmedMiddleware;
 use App\Http\Middleware\HandleRedirectsMiddleware;
+use App\Http\Middleware\OptimizePublicResponseMiddleware;
 use App\Http\Middleware\SecurityHeadersMiddleware;
 use App\Http\Middleware\TrackPageVisitMiddleware;
 use Illuminate\Foundation\Application;
@@ -50,6 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $middleware->append(SecurityHeadersMiddleware::class);
+        $middleware->append(OptimizePublicResponseMiddleware::class);
         $middleware->append(HandleRedirectsMiddleware::class);
         $middleware->web(append: [
             EnsureSetupCompletedMiddleware::class,

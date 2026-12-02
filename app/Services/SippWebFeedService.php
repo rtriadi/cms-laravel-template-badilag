@@ -30,7 +30,7 @@ class SippWebFeedService
      *     }>
      * }|null
      */
-    public function fetchSchedules(?string $baseUrl, int $page = 1, int $timeoutSeconds = 7): ?array
+    public function fetchSchedules(?string $baseUrl, int $page = 1, int $timeoutSeconds = 7, bool $allowStaleRefresh = false): ?array
     {
         $origin = $this->normalizeBaseUrl($baseUrl);
         if ($origin === null) {
@@ -63,10 +63,38 @@ class SippWebFeedService
         $safeTimeout = max(1, min(15, $timeoutSeconds));
         $connectTimeout = min(3, $safeTimeout);
 
+        if ($allowStaleRefresh) {
+            $stale = Cache::get($staleKey);
+            if (is_array($stale)) {
+                if (function_exists('fastcgi_finish_request') && ! app()->runningUnitTests()) {
+                    $service = $this;
+                    defer(static function () use ($service, $origin, $targetUrl, $cacheKey, $staleKey, $connectTimeout, $safeTimeout): void {
+                        $service->refreshSchedulesCache($origin, $targetUrl, $cacheKey, $staleKey, $connectTimeout, $safeTimeout);
+                    });
+                }
+
+                return [...$stale, 'stale' => true];
+            }
+        }
+
+        return $this->refreshSchedulesCache($origin, $targetUrl, $cacheKey, $staleKey, $connectTimeout, $safeTimeout);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function refreshSchedulesCache(
+        string $origin,
+        string $targetUrl,
+        string $cacheKey,
+        string $staleKey,
+        int $connectTimeout,
+        int $safeTimeout,
+    ): ?array {
         try {
             $response = Http::connectTimeout($connectTimeout)
                 ->timeout($safeTimeout)
-                ->withHeaders(['User-Agent' => 'SatkerCMS/1.2'])
+                ->withHeaders(['User-Agent' => 'SatkerCMS/1.3'])
                 ->get($targetUrl);
 
             if (! $response->successful()) {

@@ -171,7 +171,7 @@ class PostManager extends Component
                 return;
             }
 
-            $imagePath = app(ImageOptimizerService::class)->storeOptimized($this->featured_image, 'posts', 1000, 82, 'public', [400, 720]);
+            $imagePath = app(ImageOptimizerService::class)->storeOptimized($this->featured_image, 'posts', 1000, 82, 'public', [240, 400, 720]);
         }
 
         $resolvedPublishedAt = $this->publishedAt !== ''
