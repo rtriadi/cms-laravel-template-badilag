@@ -70,6 +70,9 @@ Route::get('/sitemap.xml', [PublicComplianceController::class, 'sitemapXml'])
 Route::get('/robots.txt', [PublicComplianceController::class, 'robotsTxt'])
     ->withoutMiddleware($statelessCrawlerMiddleware)
     ->name('public.robots');
+Route::get('/llms.txt', [PublicComplianceController::class, 'llmsTxt'])
+    ->withoutMiddleware($statelessCrawlerMiddleware)
+    ->name('public.llms');
 Route::post('/_system/opcache-reset', SystemOpcacheResetController::class)
     ->withoutMiddleware($statelessCrawlerMiddleware)
     ->middleware('throttle:10,1,opcache_reset')

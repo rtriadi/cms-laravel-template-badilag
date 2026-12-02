@@ -58,6 +58,7 @@ class HandleRedirectsMiddleware
             'captcha-image',
             'captcha-text',
             'robots.txt',
+            'llms.txt',
             'sitemap.xml',
             'storage/*',
             '_system',

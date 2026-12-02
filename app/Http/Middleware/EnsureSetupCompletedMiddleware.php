@@ -36,6 +36,7 @@ class EnsureSetupCompletedMiddleware
             'setup/*',
             'up',
             'robots.txt',
+            'llms.txt',
             'sitemap.xml',
             'captcha-image',
             'captcha-text',

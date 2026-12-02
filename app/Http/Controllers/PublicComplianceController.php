@@ -24,6 +24,8 @@ class PublicComplianceController extends Controller
         Cache::forget('public_sitemap_xml.banding');
         Cache::forget('public_sitemap_html.pertama');
         Cache::forget('public_sitemap_html.banding');
+        Cache::forget('public_llms_txt.pertama');
+        Cache::forget('public_llms_txt.banding');
         Cache::forget('public_visitor_stats');
         Cache::forget('public_visitor_stats_v2');
     }
@@ -351,6 +353,82 @@ class PublicComplianceController extends Controller
 
         return response(implode("\n", $lines), 200, [
             'Content-Type' => 'text/plain; charset=UTF-8',
+            'Cache-Control' => 'public, max-age=3600',
+            'Vary' => 'Host',
+        ]);
+    }
+
+    public function llmsTxt(Request $request): Response
+    {
+        $satker = SatkerSetting::current();
+        $activeTingkat = $satker?->tingkat ?? 'pertama';
+        $cacheKey = 'public_llms_txt.'.$activeTingkat;
+        $expectedHost = (string) parse_url((string) config('app.url', 'http://localhost'), PHP_URL_HOST);
+        $isCanonicalHost = $expectedHost === '' || strcasecmp($request->getHost(), $expectedHost) === 0;
+        $markdown = $isCanonicalHost ? Cache::get($cacheKey) : null;
+
+        if (! is_string($markdown) || $markdown === '') {
+            $satkerName = $satker?->nama_satker ?: 'Satuan Kerja Peradilan Agama';
+            $tingkatLabel = (string) config("satker.tingkat.{$activeTingkat}", 'Tingkat Pertama');
+            $address = $satker?->formattedAddress() ?: '';
+
+            $pages = Page::query()
+                ->select(['title', 'slug', 'summary'])
+                ->where('is_published', true)
+                ->whereIn('tingkat_scope', ['all', $activeTingkat])
+                ->orderBy('slug')
+                ->limit(40)
+                ->get();
+
+            $lines = [
+                "# {$satkerName}",
+                '',
+                "> Portal informasi dan layanan publik resmi {$satkerName} ({$tingkatLabel}, Direktorat Jenderal Badan Peradilan Agama Mahkamah Agung Republik Indonesia).",
+            ];
+
+            if ($address !== '') {
+                $lines[] = "> Alamat: {$address}.";
+            }
+
+            $lines = [
+                ...$lines,
+                '',
+                '## Tautan Utama Portal',
+                '',
+                '- [Beranda Portal]('.route('home').'): Ringkasan layanan perkara, jadwal sidang, pengumuman, dan transparansi kinerja.',
+                '- [Berita & Publikasi Resmi]('.route('public.posts').'): Berita pelayanan peradilan, pengumuman resmi, dan artikel bantuan hukum.',
+                '- [Peta Situs Portal]('.route('public.sitemap').'): Direktori lengkap halaman layanan dan publikasi.',
+                '- [Panduan Aksesibilitas]('.route('public.accessibility').'): Informasi standar WCAG 2.2 AA dan fitur bantu disabilitas.',
+                '- [Statistik Pengunjung]('.route('public.visitor-stats').'): Transparansi ringkasan kunjungan portal tanpa pelacakan pribadi.',
+                '- [Status Sistem]('.route('public.system-status').'): Dokumentasi versi perangkat lunak dan keamanan portal.',
+                '- [Peta Situs XML]('.route('public.sitemap.xml').'): Indeks URL terstruktur untuk perayap dan agen otomatis.',
+            ];
+
+            if ($pages->isNotEmpty()) {
+                $lines[] = '';
+                $lines[] = '## Halaman Layanan & Transparansi';
+                $lines[] = '';
+
+                foreach ($pages as $page) {
+                    $title = $satker !== null ? $satker->replacePlaceholders($page->title) : $page->title;
+                    $url = route('public.page', ['slug' => $page->slug]);
+                    $summary = trim((string) preg_replace('/\s+/', ' ', strip_tags((string) ($page->summary ?? ''))));
+                    $lines[] = $summary !== ''
+                        ? "- [{$title}]({$url}): {$summary}"
+                        : "- [{$title}]({$url})";
+                }
+            }
+
+            $lines[] = '';
+            $markdown = implode("\n", $lines);
+
+            if ($isCanonicalHost) {
+                Cache::put($cacheKey, $markdown, 3600);
+            }
+        }
+
+        return response($markdown, 200, [
+            'Content-Type' => 'text/markdown; charset=UTF-8',
             'Cache-Control' => 'public, max-age=3600',
             'Vary' => 'Host',
         ]);

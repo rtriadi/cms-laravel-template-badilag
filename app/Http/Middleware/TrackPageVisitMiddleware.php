@@ -119,6 +119,7 @@ class TrackPageVisitMiddleware
             'up',
             'sitemap.xml',
             'robots.txt',
+            'llms.txt',
             'build/*',
             'storage/*',
             '_system',
