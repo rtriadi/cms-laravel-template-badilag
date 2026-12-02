@@ -36,7 +36,7 @@
 
     $logoUrl = $satker?->logo_path ? asset('storage/' . $satker->logo_path) : null;
     $logoImgAttrs = $satker?->logo_path
-        ? \App\Services\ImageOptimizerService::responsiveAttributes($satker->logo_path, [128], '52px', 128, 512)
+        ? \App\Services\ImageOptimizerService::responsiveAttributes($satker->logo_path, [96, 128], '48px', 96, 512)
         : null;
     $faviconUrl = $satker?->favicon_path
         ? asset('storage/' . $satker->favicon_path)
@@ -208,10 +208,10 @@
     @endif
 
     <script @if (\Illuminate\Support\Facades\Vite::cspNonce()) nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}" @endif>try{const r=localStorage.getItem('satkercms_a11y_v1');if(r){const s=JSON.parse(r),d=document.documentElement;d.style.fontSize=Math.min(200,Math.max(100,Number(s.scale)||100))+'%';if(s.hc)d.classList.add('a11y-hc');if(s.dyslexia)d.classList.add('a11y-dyslexia');if(s.links)d.classList.add('a11y-highlight-links');if(s.motion)d.classList.add('a11y-no-motion')}}catch(e){}</script>
+    @vite(['resources/css/public.css', 'resources/js/public.js'])
     @if (is_file(public_path('build/fonts-manifest.json')) || \Illuminate\Support\Facades\Vite::isRunningHot())
         {{ \Illuminate\Support\Facades\Vite::fonts() }}
     @endif
-    @vite(['resources/css/public.css', 'resources/js/public.js'])
 </head>
 <body class="flex min-h-screen flex-col bg-ivory pb-20 font-sans text-ink antialiased lg:pb-0" @auth data-admin-prefix="{{ '/'.trim((string) config('satker.admin_path', 'panel-admin'), '/') }}" @endauth>
     <a href="#konten-utama" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white">
@@ -235,7 +235,7 @@
 
     <!-- Obsidian Utility Bar -->
     <div class="bg-obsidian text-xs text-emerald-50">
-        <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-1.5 sm:px-6 lg:px-8">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-0.5 sm:px-6 lg:px-8">
             <div class="flex min-w-0 items-center gap-3.5 whitespace-nowrap">
                 <span class="shrink-0 font-semibold text-amber-300">
                     <span class="sm:hidden">MA RI &middot; Ditjen Badilag</span>
@@ -249,10 +249,10 @@
                 @endif
             </div>
             <nav aria-label="Tautan Kepatuhan Cepat" class="flex shrink-0 items-center gap-3.5 whitespace-nowrap">
-                <a href="{{ route('public.accessibility') }}" class="font-semibold text-amber-300 underline-offset-4 transition-colors duration-150 hover:text-amber-200 hover:underline">Aksesibilitas</a>
-                <a href="{{ route('public.sitemap') }}" class="font-medium text-emerald-50 underline-offset-4 transition-colors duration-150 hover:text-white hover:underline">Peta Situs</a>
-                <a href="{{ route('public.visitor-stats') }}" class="hidden font-medium text-emerald-50 underline-offset-4 transition-colors duration-150 hover:text-white hover:underline lg:inline">Statistik Pengunjung</a>
-                <a href="{{ route('public.system-status') }}" class="hidden font-medium text-emerald-50 underline-offset-4 transition-colors duration-150 hover:text-white hover:underline sm:inline">Status Sistem</a>
+                <a href="{{ route('public.accessibility') }}" class="inline-flex min-h-7 items-center font-semibold text-amber-300 underline-offset-4 transition-colors duration-150 hover:text-amber-200 hover:underline">Aksesibilitas</a>
+                <a href="{{ route('public.sitemap') }}" class="inline-flex min-h-7 items-center font-medium text-emerald-50 underline-offset-4 transition-colors duration-150 hover:text-white hover:underline">Peta Situs</a>
+                <a href="{{ route('public.visitor-stats') }}" class="hidden min-h-7 items-center font-medium text-emerald-50 underline-offset-4 transition-colors duration-150 hover:text-white hover:underline lg:inline-flex">Statistik Pengunjung</a>
+                <a href="{{ route('public.system-status') }}" class="hidden min-h-7 items-center font-medium text-emerald-50 underline-offset-4 transition-colors duration-150 hover:text-white hover:underline sm:inline-flex">Status Sistem</a>
             </nav>
         </div>
     </div>
@@ -328,16 +328,14 @@
                     data-open-public-search
                     aria-expanded="false"
                     aria-controls="public-search-modal"
-                    aria-label="Cari perkara, jadwal, atau dokumen"
                     class="pub-btn hidden min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-hairline bg-ivory px-3.5 text-xs font-medium text-ink-muted hover:border-primary hover:bg-primary-soft hover:text-ink sm:inline-flex"
                 >
                     <svg class="size-4 shrink-0 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <circle cx="11" cy="11" r="8"></circle>
                         <path stroke-linecap="round" d="m21 21-4.35-4.35"></path>
                     </svg>
-                    <span class="hidden md:inline">Cari layanan, berita, dokumen...</span>
-                    <span class="md:hidden">Cari</span>
-                    <kbd class="hidden rounded border border-hairline bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted lg:inline">Ctrl K</kbd>
+                    <span>Cari<span class="hidden md:inline"> layanan, berita, dokumen...</span></span>
+                    <kbd aria-hidden="true" class="hidden rounded border border-hairline bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-muted lg:inline">Ctrl K</kbd>
                 </button>
 
                 <!-- Mobile Search Button (>=44x44px touch target) -->
@@ -606,18 +604,14 @@
                     {{ $satker?->formattedAddress() ?: 'Alamat kantor satuan kerja belum dikonfigurasi.' }}
                 </p>
 
-                <dl class="mt-3 space-y-1 text-xs text-emerald-100">
-                    @if ($satker?->telepon || $satker?->email)
-                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-                            @if ($satker?->telepon)
-                                <div><dt class="inline font-semibold text-white">Telepon:</dt> <dd class="inline font-mono text-[11.5px]">{{ $satker->telepon }}</dd></div>
-                            @endif
-                            @if ($satker?->email)
-                                <div><dt class="inline font-semibold text-white">Surel:</dt> <dd class="inline font-mono text-[11.5px]">{{ $satker->email }}</dd></div>
-                            @endif
-                        </div>
+                <dl class="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1.5 text-xs text-emerald-100">
+                    @if ($satker?->telepon)
+                        <div><dt class="inline font-semibold text-white">Telepon:</dt> <dd class="inline font-mono text-[11.5px]">{{ $satker->telepon }}</dd></div>
                     @endif
-                    <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                    @if ($satker?->email)
+                        <div><dt class="inline font-semibold text-white">Surel:</dt> <dd class="inline font-mono text-[11.5px]">{{ $satker->email }}</dd></div>
+                    @endif
+                    <div class="flex basis-full flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                         <dt class="shrink-0 font-semibold text-amber-300">Jam Kerja:</dt>
                         <dd class="font-mono text-2xs leading-relaxed text-amber-200">
                             <span class="whitespace-nowrap">Senin - Kamis {{ $fmtJam($monThuOpen) }}-{{ $fmtJam($monThuClose) }}</span>
@@ -648,18 +642,18 @@
 
             <div class="lg:col-span-4">
                 <h2 class="font-mono text-[11px] font-bold tracking-wider text-amber-300 uppercase">Informasi &amp; Kepatuhan Portal</h2>
-                <ul class="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-xs text-emerald-100 sm:grid-cols-2">
-                    <li><a href="{{ route('public.accessibility') }}" class="hover:text-white hover:underline">Panduan Aksesibilitas</a></li>
-                    <li><a href="{{ route('public.sitemap') }}" class="hover:text-white hover:underline">Peta Situs Portal</a></li>
-                    <li><a href="{{ route('public.visitor-stats') }}" class="hover:text-white hover:underline">Statistik Pengunjung</a></li>
-                    <li><a href="{{ route('public.system-status') }}" class="hover:text-white hover:underline">Status Keamanan Sistem</a></li>
-                    <li><a href="{{ route('public.search') }}" class="hover:text-white hover:underline">Pencarian Informasi</a></li>
+                <ul class="mt-2.5 grid grid-cols-1 gap-x-6 gap-y-0.5 text-xs text-emerald-100 sm:grid-cols-2">
+                    <li><a href="{{ route('public.accessibility') }}" class="inline-flex min-h-7 items-center py-0.5 hover:text-white hover:underline">Panduan Aksesibilitas</a></li>
+                    <li><a href="{{ route('public.sitemap') }}" class="inline-flex min-h-7 items-center py-0.5 hover:text-white hover:underline">Peta Situs Portal</a></li>
+                    <li><a href="{{ route('public.visitor-stats') }}" class="inline-flex min-h-7 items-center py-0.5 hover:text-white hover:underline">Statistik Pengunjung</a></li>
+                    <li><a href="{{ route('public.system-status') }}" class="inline-flex min-h-7 items-center py-0.5 hover:text-white hover:underline">Status Keamanan Sistem</a></li>
+                    <li><a href="{{ route('public.search') }}" class="inline-flex min-h-7 items-center py-0.5 hover:text-white hover:underline">Pencarian Informasi</a></li>
                     @foreach ($footerMenus as $fMenu)
                         <li>
                             <a
                                 href="{{ $fMenu->resolvedUrl() }}"
                                 @if ($fMenu->open_in_new_tab) target="_blank" rel="noopener noreferrer" @endif
-                                class="hover:text-white hover:underline"
+                                class="inline-flex min-h-7 items-center py-0.5 hover:text-white hover:underline"
                             >
                                 {{ $fMenu->title }}
                             </a>
@@ -678,36 +672,36 @@
                     Portal Layanan Nasional
                 </h2>
 
-                <ul class="mt-3 space-y-1.5 text-xs text-emerald-100">
+                <ul class="mt-2.5 space-y-0.5 text-xs text-emerald-100">
                     <li>
-                        <a href="https://www.mahkamahagung.go.id" target="_blank" rel="noopener noreferrer" class="hover:text-white hover:underline">
+                        <a href="https://www.mahkamahagung.go.id" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-7 items-center py-0.5 hover:text-white hover:underline">
                             Mahkamah Agung RI &nearr;
                         </a>
                     </li>
                     <li>
-                        <a href="https://badilag.mahkamahagung.go.id" target="_blank" rel="noopener noreferrer" class="hover:text-white hover:underline">
+                        <a href="https://badilag.mahkamahagung.go.id" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-7 items-center py-0.5 hover:text-white hover:underline">
                             Ditjen Badilag MARI &nearr;
                         </a>
                     </li>
                     @if ($safePtaUrl)
                         <li>
-                            <a href="{{ $safePtaUrl }}" target="_blank" rel="noopener noreferrer" class="hover:text-white hover:underline">
+                            <a href="{{ $safePtaUrl }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-7 items-center py-0.5 hover:text-white hover:underline">
                                 {{ $satker->pta_nama ?: 'Pengadilan Tinggi Agama' }} &nearr;
                             </a>
                         </li>
                     @endif
                     <li>
-                        <a href="{{ \App\Support\SafeHtml::cleanUrl($satker?->sipp_url) ?? 'https://sipp.mahkamahagung.go.id' }}" target="_blank" rel="noopener noreferrer" class="hover:text-white hover:underline">
+                        <a href="{{ \App\Support\SafeHtml::cleanUrl($satker?->sipp_url) ?? 'https://sipp.mahkamahagung.go.id' }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-7 items-center py-0.5 hover:text-white hover:underline">
                             Penelusuran Perkara (SIPP) &nearr;
                         </a>
                     </li>
                     <li>
-                        <a href="{{ \App\Support\SafeHtml::cleanUrl($satker?->ecourt_url) ?? 'https://ecourt.mahkamahagung.go.id' }}" target="_blank" rel="noopener noreferrer" class="hover:text-white hover:underline">
+                        <a href="{{ \App\Support\SafeHtml::cleanUrl($satker?->ecourt_url) ?? 'https://ecourt.mahkamahagung.go.id' }}" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-7 items-center py-0.5 hover:text-white hover:underline">
                             Layanan Elektronik (e-Court) &nearr;
                         </a>
                     </li>
                     <li>
-                        <a href="{{ $safeSkmUrl ?? route('public.page', ['slug' => 'layanan-publik/survei-pelayanan']) }}" @if($safeSkmUrl) target="_blank" rel="noopener noreferrer" @endif class="hover:text-white hover:underline">
+                        <a href="{{ $safeSkmUrl ?? route('public.page', ['slug' => 'layanan-publik/survei-pelayanan']) }}" @if($safeSkmUrl) target="_blank" rel="noopener noreferrer" @endif class="inline-flex min-h-7 items-center py-0.5 hover:text-white hover:underline">
                             Survei SKM, SPAK &amp; SPKP
                         </a>
                     </li>

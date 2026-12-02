@@ -18,27 +18,27 @@
                 <div class="rounded-lg border border-hairline bg-ivory p-4">
                     <dt class="text-xs font-semibold text-ink-muted uppercase">Perangkat Lunak CMS</dt>
                     <dd class="mt-1 font-mono text-base font-bold text-primary-deep">SatkerCMS v{{ $cmsVersion }}</dd>
-                    <p class="mt-1 text-xs text-ink-muted">Sistem Manajemen Konten Website</p>
+                    <dd class="mt-1 text-xs text-ink-muted">Sistem Manajemen Konten Website</dd>
                 </div>
 
                 <div class="rounded-lg border border-hairline bg-ivory p-4">
                     <dt class="text-xs font-semibold text-ink-muted uppercase">Framework &amp; PHP</dt>
                     <dd class="mt-1 font-mono text-base font-bold text-primary-deep">Laravel {{ $laravelVersion }} | PHP {{ $phpVersion }}</dd>
-                    <p class="mt-1 text-xs {{ $isPhpNonEol ? 'text-emerald-800' : 'text-red-700' }}">
+                    <dd class="mt-1 text-xs {{ $isPhpNonEol ? 'text-emerald-800' : 'text-red-700' }}">
                         Status PHP: {{ $isPhpNonEol ? 'Didukung Resmi (Non-EOL)' : 'Perlu Pembaruan' }}
-                    </p>
+                    </dd>
                 </div>
 
                 <div class="rounded-lg border border-hairline bg-ivory p-4">
                     <dt class="text-xs font-semibold text-ink-muted uppercase">Autentikasi Panel Pengelola</dt>
                     <dd class="mt-1 text-sm font-bold text-ink">Wajib Multi-Factor Authentication (2FA TOTP)</dd>
-                    <p class="mt-1 text-xs text-ink-muted">Seluruh akun admin wajib mengonfirmasi TOTP 2FA serta verifikasi captcha lokal saat masuk.</p>
+                    <dd class="mt-1 text-xs text-ink-muted">Seluruh akun admin wajib mengonfirmasi TOTP 2FA serta verifikasi captcha lokal saat masuk.</dd>
                 </div>
 
                 <div class="rounded-lg border border-hairline bg-ivory p-4">
                     <dt class="text-xs font-semibold text-ink-muted uppercase">Protokol &amp; Header Keamanan</dt>
                     <dd class="mt-1 font-mono text-sm font-bold text-ink">{{ $isHttps ? 'HTTPS Aktif' : 'HTTP Lokal / Reverse Proxy' }}</dd>
-                    <p class="mt-1 text-xs text-ink-muted">Menerapkan CSP, X-Frame-Options SAMEORIGIN, X-Content-Type-Options nosniff, dan penyembunyian sidik jari peladen.</p>
+                    <dd class="mt-1 text-xs text-ink-muted">Menerapkan CSP, X-Frame-Options SAMEORIGIN, X-Content-Type-Options nosniff, dan penyembunyian sidik jari peladen.</dd>
                 </div>
             </dl>
         </article>

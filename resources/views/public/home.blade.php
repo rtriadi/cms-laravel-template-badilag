@@ -2,9 +2,9 @@
     $firstSlide = $sliders->first();
     $firstSlideImage = $firstSlide && ! empty($firstSlide->image_path) ? $firstSlide->image_path : null;
     $homeOgImage = $firstSlideImage ? asset('storage/' . $firstSlideImage) : null;
-    $heroSizes = '(max-width: 640px) calc(100vw - 32px), (max-width: 1280px) calc(100vw - 48px), 1216px';
+    $heroStageSizes = '(max-width: 1024px) calc(100vw - 64px), 620px';
     $firstSlideImgAttrs = $firstSlideImage
-        ? \App\Services\ImageOptimizerService::responsiveAttributes($firstSlideImage, [480, 800, 1280], $heroSizes, null, 1280)
+        ? \App\Services\ImageOptimizerService::responsiveAttributes($firstSlideImage, [480, 800, 1280], $heroStageSizes, null, 1280)
         : null;
     $homeDescription = $satker
         ? "Portal Resmi {$satker->nama_satker}. Layanan perkara SIPP, jadwal sidang harian, e-Court, Prodeo & Posbakum, serta transparansi peradilan."
@@ -200,7 +200,6 @@
             @if ($sliders->isNotEmpty())
                 @php
                     $defaultSlideSubtitle = 'Portal resmi ' . ($satker?->nama_satker ?? 'Peradilan Agama') . ' untuk penelusuran perkara SIPP, agenda persidangan harian, layanan bantuan hukum Prodeo & Posbakum, serta keterbukaan informasi publik.';
-                    $heroStageSizes = '(max-width: 1024px) calc(100vw - 64px), 620px';
                 @endphp
                 <div
                     data-hero-slider
@@ -309,7 +308,7 @@
                                                         alt="{{ $slide->image_alt }}"
                                                         width="1280"
                                                         height="720"
-                                                        decoding="async"
+                                                        decoding="sync"
                                                         fetchpriority="high"
                                                         class="h-full w-full object-cover"
                                                     />
@@ -379,7 +378,6 @@
                                         <button
                                             type="button"
                                             data-slider-tab="{{ $tabIdx }}"
-                                            aria-label="Pilih slide {{ $tabIdx + 1 }}: {{ $tabSlide->title }}"
                                             aria-current="{{ $tabIdx === 0 ? 'true' : 'false' }}"
                                             @class([
                                                 'group/tab relative flex min-h-14 min-w-0 cursor-pointer flex-col justify-center px-4 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-gold',
@@ -399,6 +397,7 @@
                                             </span>
                                             <span
                                                 data-slider-tab-num
+                                                aria-hidden="true"
                                                 @class([
                                                     'font-mono text-[10px] font-bold tracking-wider',
                                                     'text-amber-300' => $tabIdx === 0,
@@ -408,7 +407,7 @@
                                                 {{ str_pad((string) ($tabIdx + 1), 2, '0', STR_PAD_LEFT) }}
                                             </span>
                                             <span class="mt-0.5 line-clamp-1 text-xs font-semibold">
-                                                {{ $tabSlide->title }}
+                                                <span class="sr-only">Pilih slide {{ $tabIdx + 1 }}: </span>{{ $tabSlide->title }}
                                             </span>
                                         </button>
                                     @endforeach
@@ -427,21 +426,21 @@
                             </div>
 
                             {{-- Mobile Compact Controls Dock --}}
-                            <div class="flex items-center justify-between gap-2 px-4 py-2.5 md:hidden">
-                                <div class="flex items-center gap-1" role="group" aria-label="Pilih slide">
+                            <div class="flex items-center justify-between gap-2 px-3 py-2 md:hidden">
+                                <div class="flex items-center gap-0.5" role="group" aria-label="Pilih slide">
                                     @foreach ($sliders as $dotIndex => $dotSlide)
                                         <button
                                             type="button"
                                             data-slider-dot="{{ $dotIndex }}"
                                             aria-label="Pilih slide {{ $dotIndex + 1 }}: {{ $dotSlide->title }}"
                                             aria-current="{{ $dotIndex === 0 ? 'true' : 'false' }}"
-                                            class="group/dot inline-flex min-h-10 cursor-pointer items-center justify-center px-0.5 focus-visible:outline-2 focus-visible:outline-gold"
+                                            class="group/dot inline-flex min-h-10 min-w-7 cursor-pointer items-center justify-center px-1.5 focus-visible:outline-2 focus-visible:outline-gold"
                                         >
                                             <span
                                                 data-slider-pill
                                                 @class([
                                                     'block h-2 rounded-full transition-all duration-300',
-                                                    'w-8 bg-gold' => $dotIndex === 0,
+                                                    'w-6 bg-gold' => $dotIndex === 0,
                                                     'w-2.5 bg-white/30 group-hover/dot:bg-white/70' => $dotIndex !== 0,
                                                 ])
                                             ></span>
@@ -454,7 +453,7 @@
                                         type="button"
                                         data-slider-prev
                                         aria-label="Slide sebelumnya"
-                                        class="pub-btn inline-flex size-9 cursor-pointer items-center justify-center rounded-md border border-white/15 text-white hover:bg-white/15"
+                                        class="pub-btn inline-flex size-10 cursor-pointer items-center justify-center rounded-md border border-white/15 text-white hover:bg-white/15"
                                     >
                                         <svg class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                                             <path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd" />
@@ -464,7 +463,7 @@
                                         type="button"
                                         data-slider-next
                                         aria-label="Slide berikutnya"
-                                        class="pub-btn inline-flex size-9 cursor-pointer items-center justify-center rounded-md border border-white/15 text-white hover:bg-white/15"
+                                        class="pub-btn inline-flex size-10 cursor-pointer items-center justify-center rounded-md border border-white/15 text-white hover:bg-white/15"
                                     >
                                         <svg class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                                             <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" />
@@ -474,7 +473,7 @@
                                         type="button"
                                         data-slider-pause
                                         aria-pressed="false"
-                                        class="pub-btn inline-flex min-h-9 cursor-pointer items-center rounded-md border border-white/15 px-2.5 text-2xs font-semibold text-emerald-50 hover:bg-white/15"
+                                        class="pub-btn inline-flex min-h-10 cursor-pointer items-center rounded-md border border-white/15 px-2.5 text-2xs font-semibold text-emerald-50 hover:bg-white/15"
                                     >
                                         <span data-slider-pause-label>Jeda</span>
                                     </button>
@@ -593,9 +592,13 @@
                         >
                             <div class="flex items-start justify-between gap-2">
                                 @if (! empty($portal['logo_path']))
+                                    @php
+                                        $portalLogoImg = \App\Services\ImageOptimizerService::responsiveAttributes($portal['logo_path'], [96], '44px', 96, 256);
+                                    @endphp
                                     <span class="pub-icon-tile flex size-11 shrink-0 items-center justify-center rounded-xl border border-hairline bg-white p-1.5">
                                         <img
-                                            src="{{ asset('storage/' . $portal['logo_path']) }}"
+                                            src="{{ $portalLogoImg['src'] }}"
+                                            @if ($portalLogoImg['srcset']) srcset="{{ $portalLogoImg['srcset'] }}" sizes="{{ $portalLogoImg['sizes'] }}" @endif
                                             alt="Logo {{ $portal['title'] }}"
                                             width="36"
                                             height="36"
@@ -684,9 +687,9 @@
 
     {{-- Seksi 2 (v7): Hub Berita Visual Modern + Panel Tabbed Hari Ini di Pengadilan (7 / 5) --}}
     <section aria-label="Berita Terbaru, Video Layanan, Jadwal Sidang, dan Pengumuman" class="bg-ivory">
-        <div class="mx-auto grid max-w-7xl gap-7 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:items-stretch lg:gap-8 lg:px-8 lg:py-11">
+        <div class="mx-auto grid max-w-7xl grid-cols-1 gap-7 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:items-stretch lg:gap-8 lg:px-8 lg:py-11">
             {{-- Left 7 Columns: Full-Bleed Overlay Lead News + 2 Horizontal Cards + 3 Compact Video MA Chips --}}
-            <div class="space-y-4 lg:col-span-7">
+            <div class="min-w-0 space-y-4 lg:col-span-7">
                 <div class="pub-reveal flex min-h-10 items-center justify-between gap-3">
                     <h2 class="font-serif text-xl font-bold text-ink sm:text-2xl">
                         Berita &amp; Publikasi Terbaru
@@ -773,7 +776,7 @@
                                     <a href="{{ route('public.posts.show', ['slug' => $news->slug]) }}" class="block h-20 w-24 shrink-0 overflow-hidden rounded-lg bg-primary-deep">
                                         @if ($news->featured_image_path)
                                             @php
-                                                $nImg = \App\Services\ImageOptimizerService::responsiveAttributes($news->featured_image_path, [240, 400], '96px', null, 480);
+                                                $nImg = \App\Services\ImageOptimizerService::responsiveAttributes($news->featured_image_path, [240, 400], '96px', 240, 1000);
                                             @endphp
                                             <img
                                                 src="{{ $nImg['src'] }}"
@@ -857,8 +860,8 @@
             </div>
 
             {{-- Right 5 Columns: Modern Tabbed Panel "Hari Ini di Pengadilan" (Flush-aligned top & bottom with News + Video column) --}}
-            <div class="flex flex-col gap-4 lg:col-span-5">
-                <div class="pub-reveal flex min-h-10 items-center justify-between gap-2">
+            <div class="flex min-w-0 flex-col gap-4 lg:col-span-5">
+                <div class="pub-reveal flex min-h-10 flex-wrap items-center justify-between gap-2">
                     <h2 class="font-serif text-xl font-bold text-ink sm:text-2xl">
                         Hari Ini di Pengadilan
                     </h2>
@@ -868,12 +871,12 @@
                 </div>
 
                 {{-- Elevated Tabbed Card: Jadwal Sidang | Pengumuman --}}
-                <div data-home-tabs class="pub-reveal flex flex-1 flex-col overflow-hidden rounded-2xl border border-hairline bg-white shadow-[0_12px_28px_-14px_rgba(2,44,32,0.14)]" style="--stagger-delay: 80ms;">
+                <div data-home-tabs class="pub-reveal flex w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-hairline bg-white shadow-[0_12px_28px_-14px_rgba(2,44,32,0.14)]" style="--stagger-delay: 80ms;">
                     @php
                         $useLiveSippSchedules = isset($liveSippSchedules) && is_array($liveSippSchedules) && $liveSippSchedules !== [];
                         $scheduleBadgeCount = $useLiveSippSchedules ? (int) ($liveSippSchedulesTotal ?? count($liveSippSchedules)) : $todaySchedules->count();
                     @endphp
-                    <div role="tablist" aria-label="Pilih tab Jadwal Sidang atau Pengumuman" class="grid shrink-0 grid-cols-2 gap-1.5 border-b border-hairline/80 bg-white p-2.5">
+                    <div role="tablist" aria-label="Pilih tab Jadwal Sidang atau Pengumuman" class="grid shrink-0 grid-cols-2 gap-1.5 border-b border-hairline/80 bg-white p-2 sm:p-2.5">
                         <button
                             id="tab-btn-sidang"
                             type="button"
@@ -881,10 +884,10 @@
                             aria-selected="true"
                             aria-controls="home-tab-sidang"
                             data-home-tab="sidang"
-                            class="pub-btn inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-white"
+                            class="pub-btn inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-2.5 text-xs font-bold text-white sm:min-h-10 sm:px-3"
                         >
-                            <span>{{ $hasUpcomingSchedules ? 'Jadwal Sidang' : 'Agenda Sidang' }}</span>
-                            <span class="rounded-full bg-white/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">{{ $scheduleBadgeCount }}</span>
+                            <span class="truncate">{{ $hasUpcomingSchedules ? 'Jadwal Sidang' : 'Agenda Sidang' }}</span>
+                            <span class="shrink-0 rounded-full bg-white/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">{{ $scheduleBadgeCount }}</span>
                         </button>
                         <button
                             id="tab-btn-pengumuman"
@@ -894,41 +897,46 @@
                             aria-controls="home-tab-pengumuman"
                             data-home-tab="pengumuman"
                             tabindex="-1"
-                            class="pub-btn inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-ivory px-3 text-xs font-semibold text-ink-body hover:bg-primary-soft hover:text-primary"
+                            class="pub-btn inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-ivory px-2.5 text-xs font-semibold text-ink-body hover:bg-primary-soft hover:text-primary sm:min-h-10 sm:px-3"
                         >
-                            <span>Pengumuman</span>
-                            <span class="rounded-full bg-hairline px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary-deep">{{ $announcements->count() }}</span>
+                            <span class="truncate">Pengumuman</span>
+                            <span class="shrink-0 rounded-full bg-hairline px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary-deep">{{ $announcements->count() }}</span>
                         </button>
                     </div>
 
                     {{-- Tabpanel 1: Jadwal Sidang (Auto-scroll berputar terus & dapat digulir manual) --}}
-                    <div id="home-tab-sidang" role="tabpanel" aria-labelledby="tab-btn-sidang" data-home-tabpanel="sidang" class="pub-tab-panel flex min-h-0 flex-1 flex-col [&[hidden]]:hidden">
+                    <div id="home-tab-sidang" role="tabpanel" aria-labelledby="tab-btn-sidang" data-home-tabpanel="sidang" class="pub-tab-panel flex min-h-0 min-w-0 flex-1 flex-col [&[hidden]]:hidden">
                         @if ($useLiveSippSchedules)
-                            <div class="relative min-h-0 flex-1 lg:min-h-[344px]">
+                            <div class="relative min-h-0 min-w-0 flex-1 lg:min-h-[344px]">
                                 <div
                                     data-schedule-ticker
                                     tabindex="0"
                                     aria-label="Daftar jadwal persidangan harian yang dapat digulir"
-                                    class="max-h-[344px] overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-primary lg:absolute lg:inset-0 lg:max-h-none"
+                                    class="max-h-[344px] w-full overflow-x-hidden overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-primary lg:absolute lg:inset-0 lg:max-h-none"
                                 >
-                                    <ul class="divide-y divide-hairline/70 px-4">
+                                    <ul class="divide-y divide-hairline/70 px-3 sm:px-4">
                                         @foreach ($liveSippSchedules as $sch)
-                                            <li class="flex items-center gap-3 py-3 text-xs">
-                                                <span class="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg bg-primary-soft py-1.5 text-center font-mono">
+                                            <li class="flex min-w-0 items-start gap-2.5 py-3 text-xs sm:items-center sm:gap-3 lg:items-start xl:items-center">
+                                                <span class="flex w-12 shrink-0 flex-col items-center justify-center rounded-lg bg-primary-soft py-1.5 text-center font-mono sm:w-14">
                                                     <span class="text-xs leading-none font-bold text-primary-deep">{{ $sch['badge_day'] ?? '--' }}</span>
                                                     <span class="mt-0.5 text-[9.5px] font-semibold text-primary uppercase">{{ $sch['badge_month'] ?? 'SID' }}</span>
                                                 </span>
-                                                <div class="min-w-0 flex-1">
-                                                    <p class="truncate font-mono text-xs font-bold text-ink">{{ $sch['nomor_perkara'] }}</p>
-                                                    <p class="mt-0.5 truncate text-[11.5px] text-ink-muted">
-                                                        {{ $sch['agenda'] ?: 'Persidangan Sesuai Jadwal' }}
-                                                    </p>
+                                                <div class="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 lg:flex-col lg:items-start lg:gap-1.5 xl:flex-row xl:items-center xl:justify-between xl:gap-3">
+                                                    <div class="min-w-0 flex-1">
+                                                        <p class="break-words font-mono text-xs leading-snug font-bold text-ink">{{ $sch['nomor_perkara'] }}</p>
+                                                        <p class="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-ink-muted">
+                                                            {{ $sch['agenda'] ?: 'Persidangan Sesuai Jadwal' }}
+                                                        </p>
+                                                    </div>
+                                                    @if (! empty($sch['ruang_sidang']))
+                                                        <span
+                                                            title="{{ $sch['ruang_sidang'] }}"
+                                                            class="inline-block max-w-full self-start rounded-md border border-hairline bg-ivory px-2 py-0.5 font-mono text-[10px] leading-snug font-medium break-words text-ink-body sm:max-w-[44%] sm:shrink-0 sm:self-center sm:truncate sm:py-1 lg:max-w-full lg:shrink lg:self-start lg:overflow-visible lg:text-clip lg:whitespace-normal lg:py-0.5 xl:max-w-[44%] xl:shrink-0 xl:self-center xl:truncate xl:py-1"
+                                                        >
+                                                            {{ $sch['ruang_sidang'] }}
+                                                        </span>
+                                                    @endif
                                                 </div>
-                                                @if (! empty($sch['ruang_sidang']))
-                                                    <span class="shrink-0 rounded-md border border-hairline bg-ivory px-2 py-1 font-mono text-[10px] font-medium whitespace-nowrap text-ink-body">
-                                                        {{ $sch['ruang_sidang'] }}
-                                                    </span>
-                                                @endif
                                             </li>
                                         @endforeach
                                     </ul>
@@ -939,31 +947,36 @@
                                 Jadwal persidangan lokal belum dicatat. Masyarakat dapat memeriksa agenda persidangan harian langsung melalui portal SIPP satuan kerja.
                             </div>
                         @else
-                            <div class="relative min-h-0 flex-1 lg:min-h-[344px]">
+                            <div class="relative min-h-0 min-w-0 flex-1 lg:min-h-[344px]">
                                 <div
                                     data-schedule-ticker
                                     tabindex="0"
                                     aria-label="Daftar jadwal persidangan harian yang dapat digulir"
-                                    class="max-h-[344px] overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-primary lg:absolute lg:inset-0 lg:max-h-none"
+                                    class="max-h-[344px] w-full overflow-x-hidden overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-primary lg:absolute lg:inset-0 lg:max-h-none"
                                 >
-                                    <ul class="divide-y divide-hairline/70 px-4">
+                                    <ul class="divide-y divide-hairline/70 px-3 sm:px-4">
                                         @foreach ($todaySchedules as $sch)
-                                            <li class="flex items-center gap-3 py-3 text-xs">
-                                                <span class="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg bg-primary-soft py-1.5 text-center font-mono">
+                                            <li class="flex min-w-0 items-start gap-2.5 py-3 text-xs sm:items-center sm:gap-3 lg:items-start xl:items-center">
+                                                <span class="flex w-12 shrink-0 flex-col items-center justify-center rounded-lg bg-primary-soft py-1.5 text-center font-mono sm:w-14">
                                                     <span class="text-xs leading-none font-bold text-primary-deep">{{ $sch->tanggal_sidang?->format('d') ?? '--' }}</span>
                                                     <span class="mt-0.5 text-[9.5px] font-semibold text-primary uppercase">{{ \App\Support\Tanggal::format($sch->tanggal_sidang, 'M') }}</span>
                                                 </span>
-                                                <div class="min-w-0 flex-1">
-                                                    <p class="truncate font-mono text-xs font-bold text-ink">{{ $sch->nomor_perkara }}</p>
-                                                    <p class="mt-0.5 truncate text-[11.5px] text-ink-muted">
-                                                        {{ $sch->agenda ?: 'Persidangan Sesuai Jadwal' }}
-                                                    </p>
+                                                <div class="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 lg:flex-col lg:items-start lg:gap-1.5 xl:flex-row xl:items-center xl:justify-between xl:gap-3">
+                                                    <div class="min-w-0 flex-1">
+                                                        <p class="break-words font-mono text-xs leading-snug font-bold text-ink">{{ $sch->nomor_perkara }}</p>
+                                                        <p class="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-ink-muted">
+                                                            {{ $sch->agenda ?: 'Persidangan Sesuai Jadwal' }}
+                                                        </p>
+                                                    </div>
+                                                    @if ($sch->ruang_sidang)
+                                                        <span
+                                                            title="{{ $sch->ruang_sidang }}"
+                                                            class="inline-block max-w-full self-start rounded-md border border-hairline bg-ivory px-2 py-0.5 font-mono text-[10px] leading-snug font-medium break-words text-ink-body sm:max-w-[44%] sm:shrink-0 sm:self-center sm:truncate sm:py-1 lg:max-w-full lg:shrink lg:self-start lg:overflow-visible lg:text-clip lg:whitespace-normal lg:py-0.5 xl:max-w-[44%] xl:shrink-0 xl:self-center xl:truncate xl:py-1"
+                                                        >
+                                                            {{ $sch->ruang_sidang }}
+                                                        </span>
+                                                    @endif
                                                 </div>
-                                                @if ($sch->ruang_sidang)
-                                                    <span class="shrink-0 rounded-md border border-hairline bg-ivory px-2 py-1 font-mono text-[10px] font-medium whitespace-nowrap text-ink-body">
-                                                        {{ $sch->ruang_sidang }}
-                                                    </span>
-                                                @endif
                                             </li>
                                         @endforeach
                                     </ul>
@@ -971,8 +984,8 @@
                             </div>
                         @endif
 
-                        <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-hairline/80 bg-primary-soft px-4 py-2.5 text-xs">
-                            <a href="{{ route('public.page', ['slug' => 'layanan-hukum/jadwal-sidang']) }}" class="inline-flex items-center gap-1.5 font-bold text-primary-deep hover:underline">
+                        <div class="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-hairline/80 bg-primary-soft px-3 py-1.5 text-xs sm:px-4 sm:py-2">
+                            <a href="{{ route('public.page', ['slug' => 'layanan-hukum/jadwal-sidang']) }}" class="inline-flex min-h-11 items-center gap-1.5 font-bold text-primary-deep hover:underline sm:min-h-8">
                                 @if ($useLiveSippSchedules)
                                     <span class="size-1.5 rounded-full bg-primary" aria-hidden="true"></span>
                                     <span>Semua Jadwal SIPP &rarr;</span>
@@ -980,13 +993,13 @@
                                     <span>Semua Jadwal Sidang &rarr;</span>
                                 @endif
                             </a>
-                            <div class="flex items-center gap-3">
+                            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
                                 @if (($useLiveSippSchedules && count($liveSippSchedules) > 4) || (! $useLiveSippSchedules && $todaySchedules->count() > 4))
                                     <button
                                         type="button"
                                         data-schedule-ticker-toggle
                                         aria-pressed="false"
-                                        class="cursor-pointer rounded border border-emerald-300 bg-white px-2 py-0.5 font-mono text-[10.5px] font-semibold text-primary-deep hover:bg-ivory"
+                                        class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md border border-emerald-300 bg-white px-3 font-mono text-[11px] font-semibold text-primary-deep hover:bg-ivory sm:min-h-8 sm:min-w-0 sm:px-2.5 sm:text-[10.5px]"
                                     >
                                         Jeda
                                     </button>
@@ -994,7 +1007,7 @@
                                 <a
                                     href="{{ $safeSippPortalUrl }}"
                                     @if (str_starts_with($safeSippPortalUrl, 'http')) target="_blank" rel="noopener noreferrer" @endif
-                                    class="font-bold text-primary hover:underline"
+                                    class="inline-flex min-h-11 items-center font-bold text-primary hover:underline sm:min-h-8"
                                 >
                                     Buka SIPP &nearr;
                                 </a>
@@ -1003,19 +1016,19 @@
                     </div>
 
                     {{-- Tabpanel 2: Pengumuman --}}
-                    <div id="home-tab-pengumuman" role="tabpanel" aria-labelledby="tab-btn-pengumuman" data-home-tabpanel="pengumuman" hidden class="pub-tab-panel flex min-h-0 flex-1 flex-col [&[hidden]]:hidden">
+                    <div id="home-tab-pengumuman" role="tabpanel" aria-labelledby="tab-btn-pengumuman" data-home-tabpanel="pengumuman" hidden class="pub-tab-panel flex min-h-0 min-w-0 flex-1 flex-col [&[hidden]]:hidden">
                         @if ($announcements->isEmpty())
                             <div class="flex-1 p-5 text-xs leading-relaxed text-ink-muted">
                                 Belum ada pengumuman resmi yang diterbitkan.
                             </div>
                         @else
-                            <div class="relative min-h-0 flex-1 lg:min-h-[344px]">
-                                <div class="max-h-[344px] overflow-y-auto overscroll-contain lg:absolute lg:inset-0 lg:max-h-none">
-                                    <ul class="divide-y divide-hairline/70 px-4">
+                            <div class="relative min-h-0 min-w-0 flex-1 lg:min-h-[344px]">
+                                <div class="max-h-[344px] w-full overflow-x-hidden overflow-y-auto overscroll-contain lg:absolute lg:inset-0 lg:max-h-none">
+                                    <ul class="divide-y divide-hairline/70 px-3 sm:px-4">
                                         @foreach ($announcements as $ann)
                                             @php $annDate = $ann->published_at ?? $ann->created_at; @endphp
                                             <li>
-                                                <a href="{{ route('public.posts.show', ['slug' => $ann->slug]) }}" class="group flex items-center gap-3 py-3 text-xs">
+                                                <a href="{{ route('public.posts.show', ['slug' => $ann->slug]) }}" class="group flex min-w-0 items-center gap-3 py-3 text-xs">
                                                     <span class="flex w-12 shrink-0 flex-col items-center justify-center rounded-lg border border-amber-200 bg-amber-50 py-1.5 text-center font-mono">
                                                         <span class="text-xs leading-none font-bold text-ink">{{ $annDate?->format('d') ?? '--' }}</span>
                                                         <span class="mt-0.5 text-[9.5px] font-semibold text-amber-800 uppercase">{{ \App\Support\Tanggal::format($annDate, 'M') }}</span>
@@ -1033,8 +1046,8 @@
                             </div>
                         @endif
 
-                        <div class="flex shrink-0 items-center justify-between gap-2 border-t border-hairline/80 bg-primary-soft px-4 py-2.5 text-xs">
-                            <a href="{{ route('public.posts', ['kategori' => 'pengumuman']) }}" class="font-bold text-primary-deep hover:underline">
+                        <div class="flex shrink-0 items-center justify-between gap-2 border-t border-hairline/80 bg-primary-soft px-3 py-1.5 text-xs sm:px-4 sm:py-2">
+                            <a href="{{ route('public.posts', ['kategori' => 'pengumuman']) }}" class="inline-flex min-h-11 items-center font-bold text-primary-deep hover:underline sm:min-h-8">
                                 Lihat Arsip Pengumuman &rarr;
                             </a>
                         </div>
@@ -1046,9 +1059,9 @@
 
     {{-- Seksi 3 (v7): Akuntabilitas Kompak — Indeks Survei Layanan + SAKIP 4x2 Icon Tiles (Dark Obsidian) --}}
     <section aria-label="Indeks Survei Layanan dan Transparansi Kinerja Anggaran SAKIP" class="bg-obsidian text-white">
-        <div class="mx-auto grid max-w-7xl items-center gap-7 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-11">
+        <div class="mx-auto grid max-w-7xl grid-cols-1 items-center gap-7 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-11">
             {{-- Left 4 Columns: Compact Indeks Survei Layanan --}}
-            <div class="pub-reveal rounded-2xl border border-white/15 bg-primary-deep p-5 lg:col-span-4">
+            <div class="pub-reveal min-w-0 rounded-2xl border border-white/15 bg-primary-deep p-5 lg:col-span-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="font-serif text-lg font-bold text-white">
                         Indeks Survei Layanan
@@ -1103,7 +1116,7 @@
             </div>
 
             {{-- Right 8 Columns: Transparansi SAKIP (4x2 Compact Icon-Tile Grid) --}}
-            <div class="space-y-4 lg:col-span-8">
+            <div class="min-w-0 space-y-4 lg:col-span-8">
                 <div class="pub-reveal flex flex-wrap items-end justify-between gap-3">
                     <div>
                         <p class="font-mono text-[10px] font-bold tracking-wider text-amber-300 uppercase">
@@ -1182,9 +1195,13 @@
                                     class="pub-portal-card group flex h-full items-center gap-3 rounded-xl border border-hairline bg-ivory p-3.5 hover:bg-white"
                                 >
                                     @if (! empty($relLink['logo_path']))
+                                        @php
+                                            $relLogoImg = \App\Services\ImageOptimizerService::responsiveAttributes($relLink['logo_path'], [96], '40px', 96, 256);
+                                        @endphp
                                         <span class="pub-icon-tile flex size-10 shrink-0 items-center justify-center rounded-lg border border-hairline bg-white p-1">
                                             <img
-                                                src="{{ asset('storage/' . $relLink['logo_path']) }}"
+                                                src="{{ $relLogoImg['src'] }}"
+                                                @if ($relLogoImg['srcset']) srcset="{{ $relLogoImg['srcset'] }}" sizes="{{ $relLogoImg['sizes'] }}" @endif
                                                 alt="Logo {{ $relLink['title'] }}"
                                                 width="32"
                                                 height="32"
