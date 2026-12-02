@@ -338,6 +338,8 @@
                                     data-captcha-text-url="{{ route('captcha.text') }}"
                                     width="180"
                                     height="48"
+                                    loading="lazy"
+                                    decoding="async"
                                     alt="Gambar kode keamanan captcha"
                                     class="h-12 w-44 rounded-md border border-primary/30 bg-primary-soft"
                                 >
@@ -407,7 +409,7 @@
                                         <a href="{{ route('public.posts.show', ['slug' => $rel->slug]) }}" class="group flex items-start gap-3">
                                             @if ($rel->featured_image_path)
                                                 @php
-                                                    $relImg = \App\Services\ImageOptimizerService::responsiveAttributes($rel->featured_image_path, [400], '72px', null, 1000);
+                                                    $relImg = \App\Services\ImageOptimizerService::responsiveAttributes($rel->featured_image_path, [240, 400], '72px', 240, 1000);
                                                 @endphp
                                                 <img
                                                     src="{{ $relImg['src'] }}"

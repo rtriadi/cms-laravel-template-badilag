@@ -7,9 +7,12 @@
 }
 
 /* Progressive Scroll & Stagger Entrance on Public Pages */
-html.pub-motion-ready:not(.a11y-no-motion) .pub-reveal {
+html.pub-motion-ready:not(.a11y-no-motion) .pub-reveal.is-pending {
     opacity: 0;
     transform: translateY(10px);
+}
+
+html.pub-motion-ready:not(.a11y-no-motion) .pub-reveal {
     transition:
         opacity 340ms var(--ease-judicial, var(--ease-out-strong)),
         transform 340ms var(--ease-judicial, var(--ease-out-strong));

@@ -1,14 +1,12 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
 @import './shared.css';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../views/vendor/pagination/*.blade.php';
 @source '../views/public/**/*.blade.php';
 @source '../views/components/layouts/public.blade.php';
 @source '../views/components/accessibility-widget.blade.php';
 @source '../views/components/floating-cctv-widget.blade.php';
-
-@custom-variant dark (&:where(.dark, .dark *));
+@source '../js/public.js';
 
 @theme {
     --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
@@ -540,15 +538,7 @@ html.a11y-hc .pub-banner-scrim {
 
 [data-hero-slide]:not([hidden]) {
     opacity: 1;
-    transform: scale(1);
-    transition:
-        opacity 320ms var(--ease-judicial),
-        transform 320ms var(--ease-judicial);
-
-    @starting-style {
-        opacity: 0;
-        transform: scale(0.985);
-    }
+    transform: none;
 }
 
 #a11y-panel:not([hidden]) {

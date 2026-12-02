@@ -155,7 +155,7 @@
                                     alt="{{ $post->featured_image_alt ?: $post->title }}"
                                     width="400"
                                     height="220"
-                                    @if ($isLeadImage) fetchpriority="high" @else loading="lazy" @endif
+                                    @if ($isLeadImage) fetchpriority="high" @elseif ($loop->index >= 3) loading="lazy" @endif
                                     decoding="async"
                                     class="pub-img-zoom h-44 w-full object-cover"
                                 />

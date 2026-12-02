@@ -281,11 +281,22 @@ const initScrollReveal = () => {
 
     if (!isReducedMotionActive() && 'IntersectionObserver' in window && revealItems.length > 0) {
         document.documentElement.classList.add('pub-motion-ready');
+        const initialized = new WeakSet();
         const observer = new IntersectionObserver((entries) => {
             entries.forEach((entry) => {
+                const el = entry.target;
                 if (entry.isIntersecting) {
-                    entry.target.classList.add('is-visible');
-                    observer.unobserve(entry.target);
+                    el.classList.remove('is-pending');
+                    el.classList.add('is-visible');
+                    observer.unobserve(el);
+                } else if (!initialized.has(el)) {
+                    initialized.add(el);
+                    if (entry.boundingClientRect.top > 0) {
+                        el.classList.add('is-pending');
+                    } else {
+                        el.classList.add('is-visible');
+                        observer.unobserve(el);
+                    }
                 }
             });
         }, { rootMargin: '0px 0px -32px 0px', threshold: 0.05 });
@@ -365,20 +376,26 @@ const initAccessibilityWidget = () => {
 
     const defaultState = { scale: 100, hc: false, dyslexia: false, links: false, motion: false };
     let state = { ...defaultState };
+    let hasSavedState = false;
 
     try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
             state = { ...defaultState, ...JSON.parse(saved) };
+            hasSavedState = true;
         }
     } catch {
         state = { ...defaultState };
     }
 
-    const applyState = () => {
+    const applyState = (persist = true) => {
         const clampedScale = Math.min(200, Math.max(100, Number(state.scale) || 100));
         state.scale = clampedScale;
-        document.documentElement.style.fontSize = `${clampedScale}%`;
+        if (clampedScale === 100) {
+            document.documentElement.style.removeProperty('font-size');
+        } else {
+            document.documentElement.style.fontSize = `${clampedScale}%`;
+        }
         document.documentElement.classList.toggle('a11y-hc', Boolean(state.hc));
         document.documentElement.classList.toggle('a11y-dyslexia', Boolean(state.dyslexia));
         document.documentElement.classList.toggle('a11y-highlight-links', Boolean(state.links));
@@ -402,10 +419,12 @@ const initAccessibilityWidget = () => {
             }
         });
 
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch {
-            // Ignore storage quota issues
+        if (persist) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch {
+                // Ignore storage quota issues
+            }
         }
 
         window.dispatchEvent(new CustomEvent('satker:motion-change', {
@@ -528,7 +547,9 @@ const initAccessibilityWidget = () => {
         }
     });
 
-    applyState();
+    if (hasSavedState) {
+        applyState(false);
+    }
 };
 
 const initHeroSlider = () => {
@@ -583,11 +604,15 @@ const initHeroSlider = () => {
         if (!bar) {
             return;
         }
-        bar.classList.remove('pub-slider-progress-bar');
-        void bar.offsetWidth;
+        bar.classList.remove('pub-slider-progress-bar', 'is-paused');
         if (!paused && !isReducedMotionActive()) {
-            bar.classList.add('pub-slider-progress-bar');
-            bar.classList.remove('is-paused');
+            window.requestAnimationFrame(() => {
+                window.requestAnimationFrame(() => {
+                    if (!paused && !isReducedMotionActive()) {
+                        bar.classList.add('pub-slider-progress-bar');
+                    }
+                });
+            });
         }
     };
 
@@ -618,8 +643,9 @@ const initHeroSlider = () => {
             el.hidden = !active;
             el.classList.remove('pub-slide-enter');
             if (active && animate) {
-                void el.offsetWidth;
-                el.classList.add('pub-slide-enter');
+                window.requestAnimationFrame(() => {
+                    el.classList.add('pub-slide-enter');
+                });
             }
         });
 
@@ -628,8 +654,9 @@ const initHeroSlider = () => {
             el.hidden = !active;
             el.classList.remove('pub-media-enter');
             if (active && animate) {
-                void el.offsetWidth;
-                el.classList.add('pub-media-enter');
+                window.requestAnimationFrame(() => {
+                    el.classList.add('pub-media-enter');
+                });
             }
         });
 
@@ -649,7 +676,7 @@ const initHeroSlider = () => {
             const active = i === index;
             const pill = dot.querySelector('[data-slider-pill]');
             if (pill) {
-                pill.classList.toggle('w-8', active);
+                pill.classList.toggle('w-6', active);
                 pill.classList.toggle('bg-gold', active);
                 pill.classList.toggle('w-2.5', !active);
                 pill.classList.toggle('bg-white/30', !active);
@@ -812,8 +839,12 @@ const initHeroSlider = () => {
         }
     });
 
-    showSlide(0, false);
-    setPaused(isReducedMotionActive());
+    // Slide 0 is already server-rendered active with progress animation; avoid redundant boot DOM mutations and forced reflows.
+    if (isReducedMotionActive()) {
+        setPaused(true);
+    } else {
+        startAuto();
+    }
 };
 
 const initReadProgress = () => {
@@ -1166,6 +1197,10 @@ const initHomeTodayTabs = () => {
                 const isMatch = panel.getAttribute('data-home-tabpanel') === targetKey;
                 panel.hidden = !isMatch;
             });
+
+            window.dispatchEvent(new CustomEvent('satker:home-tab-change', {
+                detail: { key: targetKey },
+            }));
         };
 
         tabs.forEach((tab, idx) => {
@@ -1573,50 +1608,66 @@ const initLiveClock = () => {
         return;
     }
 
-    const renderAll = () => {
-        const now = new Date();
-        roots.forEach((root) => {
-            const textEl = root.querySelector('[data-live-clock-text]');
-            if (!textEl) {
-                return;
-            }
-            const tz = root.getAttribute('data-clock-tz') || 'Asia/Makassar';
-            const tzLabel = root.getAttribute('data-clock-tz-label') || 'WITA';
+    const desktopMedia = window.matchMedia ? window.matchMedia('(min-width: 1024px)') : null;
+    const formatters = new Map();
 
-            try {
-                const datePart = new Intl.DateTimeFormat('id-ID', {
+    const getFormatters = (tz) => {
+        if (formatters.has(tz)) {
+            return formatters.get(tz);
+        }
+        try {
+            const pair = {
+                date: new Intl.DateTimeFormat('id-ID', {
                     timeZone: tz,
                     weekday: 'long',
                     day: '2-digit',
                     month: 'short',
                     year: 'numeric',
-                }).format(now);
-
-                const timePart = new Intl.DateTimeFormat('id-ID', {
+                }),
+                time: new Intl.DateTimeFormat('id-ID', {
                     timeZone: tz,
                     hour: '2-digit',
                     minute: '2-digit',
                     second: '2-digit',
                     hour12: false,
-                }).format(now).replace(/\./g, ':');
+                }),
+            };
+            formatters.set(tz, pair);
+            return pair;
+        } catch {
+            formatters.set(tz, null);
+            return null;
+        }
+    };
 
-                textEl.textContent = `${datePart} \u00B7 ${timePart} ${tzLabel}`;
-                textEl.setAttribute('datetime', now.toISOString());
-            } catch {
-                // Keep server-rendered timestamp when browser Intl lacks timezone support
+    const items = roots
+        .map((root) => ({
+            textEl: root.querySelector('[data-live-clock-text]'),
+            tz: root.getAttribute('data-clock-tz') || 'Asia/Makassar',
+            tzLabel: root.getAttribute('data-clock-tz-label') || 'WITA',
+        }))
+        .filter((item) => item.textEl !== null);
+
+    if (items.length === 0) {
+        return;
+    }
+
+    const renderAll = () => {
+        const now = new Date();
+        const iso = now.toISOString();
+        items.forEach(({ textEl, tz, tzLabel }) => {
+            const pair = getFormatters(tz);
+            if (!pair) {
+                return;
             }
+            const datePart = pair.date.format(now);
+            const timePart = pair.time.format(now).replace(/\./g, ':');
+            textEl.textContent = `${datePart} \u00B7 ${timePart} ${tzLabel}`;
+            textEl.setAttribute('datetime', iso);
         });
     };
 
     let timer = null;
-    const start = () => {
-        if (timer !== null) {
-            return;
-        }
-        renderAll();
-        timer = window.setInterval(renderAll, 1000);
-    };
-
     const stop = () => {
         if (timer !== null) {
             window.clearInterval(timer);
@@ -1624,11 +1675,28 @@ const initLiveClock = () => {
         }
     };
 
+    const start = () => {
+        if (timer !== null || document.hidden || (desktopMedia && !desktopMedia.matches)) {
+            return;
+        }
+        timer = window.setInterval(renderAll, 1000);
+    };
+
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
             stop();
         } else {
+            renderAll();
             start();
+        }
+    });
+
+    desktopMedia?.addEventListener?.('change', () => {
+        if (desktopMedia.matches) {
+            renderAll();
+            start();
+        } else {
+            stop();
         }
     });
 
@@ -1647,12 +1715,14 @@ const initScheduleTicker = () => {
 
         let userPaused = isReducedMotionActive();
         let interacting = false;
+        let inViewport = false;
         let resumeTimer = null;
         let rafId = null;
         let lastTime = 0;
         let endPauseUntil = 0;
         let waitingReset = false;
-        let scrollPos = scroller.scrollTop;
+        let scrollPos = 0;
+        let maxScroll = 0;
         const speedPxPerSec = 24;
 
         const syncButton = () => {
@@ -1663,39 +1733,49 @@ const initScheduleTicker = () => {
             toggleBtn.textContent = userPaused ? 'Putar' : 'Jeda';
         };
 
-        const pauseTemporarily = (ms = 2200) => {
-            interacting = true;
-            waitingReset = false;
-            if (resumeTimer) {
-                window.clearTimeout(resumeTimer);
+        const stopLoop = () => {
+            if (rafId !== null) {
+                window.cancelAnimationFrame(rafId);
+                rafId = null;
             }
-            resumeTimer = window.setTimeout(() => {
-                scrollPos = scroller.scrollTop;
-                interacting = false;
-            }, ms);
+            lastTime = 0;
+        };
+
+        const canRun = () =>
+            inViewport &&
+            !userPaused &&
+            !interacting &&
+            !document.hidden &&
+            !panel?.hidden &&
+            !isReducedMotionActive() &&
+            maxScroll > 4;
+
+        const measureBounds = () => {
+            if (!inViewport || panel?.hidden) {
+                return;
+            }
+            maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+            scrollPos = scroller.scrollTop;
         };
 
         const tick = (now) => {
-            rafId = window.requestAnimationFrame(tick);
+            if (!canRun()) {
+                rafId = null;
+                lastTime = 0;
+                return;
+            }
 
             if (lastTime === 0) {
                 lastTime = now;
+                rafId = window.requestAnimationFrame(tick);
                 return;
             }
 
             const dt = Math.min(0.1, (now - lastTime) / 1000);
             lastTime = now;
 
-            if (userPaused || interacting || document.hidden || panel?.hidden || isReducedMotionActive()) {
-                return;
-            }
-
-            const maxScroll = scroller.scrollHeight - scroller.clientHeight;
-            if (maxScroll <= 4) {
-                return;
-            }
-
             if (endPauseUntil > now) {
+                rafId = window.requestAnimationFrame(tick);
                 return;
             }
 
@@ -1704,6 +1784,7 @@ const initScheduleTicker = () => {
                 scrollPos = 0;
                 scroller.scrollTop = 0;
                 endPauseUntil = now + 900;
+                rafId = window.requestAnimationFrame(tick);
                 return;
             }
 
@@ -1712,14 +1793,42 @@ const initScheduleTicker = () => {
                 scroller.scrollTop = maxScroll;
                 waitingReset = true;
                 endPauseUntil = now + 1400;
+                rafId = window.requestAnimationFrame(tick);
                 return;
             }
 
             scroller.scrollTop = scrollPos;
+            rafId = window.requestAnimationFrame(tick);
+        };
+
+        const syncLoop = () => {
+            if (canRun()) {
+                if (rafId === null) {
+                    lastTime = 0;
+                    rafId = window.requestAnimationFrame(tick);
+                }
+            } else {
+                stopLoop();
+            }
+        };
+
+        const pauseTemporarily = (ms = 2200) => {
+            interacting = true;
+            waitingReset = false;
+            stopLoop();
+            if (resumeTimer) {
+                window.clearTimeout(resumeTimer);
+            }
+            resumeTimer = window.setTimeout(() => {
+                scrollPos = scroller.scrollTop;
+                interacting = false;
+                syncLoop();
+            }, ms);
         };
 
         scroller.addEventListener('mouseenter', () => {
             interacting = true;
+            stopLoop();
             if (resumeTimer) {
                 window.clearTimeout(resumeTimer);
             }
@@ -1727,13 +1836,16 @@ const initScheduleTicker = () => {
         scroller.addEventListener('mouseleave', () => {
             scrollPos = scroller.scrollTop;
             interacting = false;
+            syncLoop();
         });
         scroller.addEventListener('focusin', () => {
             interacting = true;
+            stopLoop();
         });
         scroller.addEventListener('focusout', () => {
             scrollPos = scroller.scrollTop;
             interacting = false;
+            syncLoop();
         });
         scroller.addEventListener('wheel', () => pauseTemporarily(2500), { passive: true });
         scroller.addEventListener('touchstart', () => pauseTemporarily(3000), { passive: true });
@@ -1743,17 +1855,56 @@ const initScheduleTicker = () => {
             userPaused = !userPaused;
             scrollPos = scroller.scrollTop;
             syncButton();
+            syncLoop();
+        });
+
+        document.addEventListener('visibilitychange', syncLoop);
+        window.addEventListener('satker:home-tab-change', () => {
+            if (panel?.hidden) {
+                stopLoop();
+            } else if (inViewport) {
+                window.requestAnimationFrame(() => {
+                    measureBounds();
+                    syncLoop();
+                });
+            }
         });
 
         window.addEventListener('satker:motion-change', (event) => {
             if (event.detail?.reduced) {
                 userPaused = true;
                 syncButton();
+                stopLoop();
             }
         });
 
+        if ('ResizeObserver' in window) {
+            const resizeObserver = new ResizeObserver(() => {
+                if (inViewport && !panel?.hidden) {
+                    measureBounds();
+                    syncLoop();
+                }
+            });
+            resizeObserver.observe(scroller);
+        }
+
+        if ('IntersectionObserver' in window) {
+            const intersectionObserver = new IntersectionObserver((entries) => {
+                const entry = entries[0];
+                inViewport = Boolean(entry?.isIntersecting);
+                if (inViewport) {
+                    window.requestAnimationFrame(() => {
+                        measureBounds();
+                        syncLoop();
+                    });
+                } else {
+                    stopLoop();
+                }
+            }, { threshold: 0.1 });
+            intersectionObserver.observe(scroller);
+        }
+
         syncButton();
-        rafId = window.requestAnimationFrame(tick);
     });
 };
 
